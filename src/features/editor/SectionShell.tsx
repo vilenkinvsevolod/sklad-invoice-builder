@@ -1,0 +1,73 @@
+import { ChevronDown, type LucideIcon } from 'lucide-react'
+import { useId, type ReactNode } from 'react'
+import { Switch } from '@/components/ui/Switch'
+import { cn } from '@/lib/cn'
+
+interface SectionShellProps {
+  icon: LucideIcon
+  title: string
+  /** One-line state of the section shown when collapsed, e.g. "8 of 13 columns". */
+  summary: string
+  expanded: boolean
+  onExpandedChange: (expanded: boolean) => void
+  /** Sections that can be removed from the invoice entirely get a switch. */
+  visible?: boolean
+  onVisibleChange?: (visible: boolean) => void
+  children: ReactNode
+}
+
+/** Accordion item of the settings panel (structure follows the LB invoice template builder). */
+export function SectionShell({
+  icon: Icon,
+  title,
+  summary,
+  expanded,
+  onExpandedChange,
+  visible,
+  onVisibleChange,
+  children,
+}: SectionShellProps) {
+  const contentId = useId()
+  const hidden = visible === false
+
+  return (
+    <section className={cn('border-b border-border', expanded && 'bg-accent')}>
+      <div className="flex items-center gap-3 px-4 py-3">
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={contentId}
+          onClick={() => onExpandedChange(!expanded)}
+          className="flex min-w-0 flex-1 items-center gap-3 text-left"
+        >
+          <Icon className={cn('size-5 shrink-0', hidden ? 'text-muted-foreground' : 'text-foreground')} />
+          <span className="min-w-0 flex-1">
+            <span className={cn('block font-medium', hidden && 'text-muted-foreground')}>{title}</span>
+            <span className="block truncate text-xs text-muted-foreground">{hidden ? 'Hidden on the invoice' : summary}</span>
+          </span>
+        </button>
+        {onVisibleChange && visible !== undefined && (
+          <Switch checked={visible} onCheckedChange={onVisibleChange} aria-label={`Show ${title.toLowerCase()} on the invoice`} />
+        )}
+        <button
+          type="button"
+          aria-label={expanded ? `Collapse ${title}` : `Expand ${title}`}
+          onClick={() => onExpandedChange(!expanded)}
+          className="flex size-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"
+        >
+          <ChevronDown className={cn('size-4 transition-transform', expanded && 'rotate-180')} />
+        </button>
+      </div>
+      {expanded && (
+        <div id={contentId} className={cn('flex flex-col gap-4 px-4 pt-1 pb-5', hidden && 'opacity-60')}>
+          {children}
+        </div>
+      )}
+    </section>
+  )
+}
+
+/** Small grey caption that groups controls inside a section. */
+export function GroupLabel({ children }: { children: ReactNode }) {
+  return <p className="text-xs text-muted-foreground">{children}</p>
+}
