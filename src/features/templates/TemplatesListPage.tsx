@@ -1,4 +1,4 @@
-import { Copy, FilePlus2, MoreHorizontal, Pencil, RotateCcw, Star, Trash2 } from 'lucide-react'
+import { ArrowLeft, Copy, FilePlus2, MoreHorizontal, Pencil, RotateCcw, Star, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/Dialog'
@@ -16,6 +16,8 @@ interface TemplatesListPageProps {
   onDelete: (id: string) => void
   onMakeDefault: (id: string) => void
   onResetAll: () => void
+  /** Back to the sales invoices list — templates are a settings page of printing. */
+  onBack: () => void
 }
 
 const THUMB_SCALE = 0.3
@@ -28,6 +30,7 @@ export function TemplatesListPage({
   onDelete,
   onMakeDefault,
   onResetAll,
+  onBack,
 }: TemplatesListPageProps) {
   const [toDelete, setToDelete] = useState<InvoiceTemplate | null>(null)
   const [confirmReset, setConfirmReset] = useState(false)
@@ -35,11 +38,16 @@ export function TemplatesListPage({
   return (
     <div className="mx-auto flex max-w-[1400px] flex-col gap-6 px-10 py-8">
       <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl">Invoice templates</h1>
-          <p className="mt-1 text-muted-foreground">
-            The default template opens first when an invoice is printed from a sales document.
-          </p>
+        <div className="-ml-2 flex items-start gap-1">
+          <Button variant="ghost" size="icon" className="mt-0.5" aria-label="Back to sales invoices" title="Back to sales invoices" onClick={onBack}>
+            <ArrowLeft />
+          </Button>
+          <div>
+            <h1 className="text-2xl">Invoice templates</h1>
+            <p className="mt-1 text-muted-foreground">
+              The default template opens first when an invoice is printed from a sales document.
+            </p>
+          </div>
         </div>
         <Button variant="primary" onClick={onCreate}>
           <FilePlus2 />

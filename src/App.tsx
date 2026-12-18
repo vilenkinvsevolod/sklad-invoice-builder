@@ -68,6 +68,7 @@ export default function App() {
           onDelete={remove}
           onMakeDefault={makeDefault}
           onResetAll={resetAll}
+          onBack={() => navigate({ name: 'documents' })}
         />
       )}
       <PrintDialog
