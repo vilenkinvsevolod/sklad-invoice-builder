@@ -1,0 +1,117 @@
+import type { Invoice, InvoiceLine } from './invoice'
+
+/**
+ * Sample documents for the preview. Data mirrors the Figma print form
+ * ("Invoice · with logo, several VAT rates and services").
+ */
+
+const seller = {
+  name: 'AGARO COIN AUCTION, S.L.',
+  address: 'Pg. del Mar, 32, 17220 Sant Feliu de Guíxols, Girona, Spain',
+  taxId: 'ESB55123456',
+  regNumber: 'B-55123456',
+  email: 'info@agarosl.com',
+  phone: '+34 (640) 32-56-91',
+  website: 'agarosl.com',
+}
+
+const customer = {
+  name: 'ORANTA L.L.C-FZ',
+  address: 'PO Box 6009 UAE, Dubai, Meydan Road, NAD Al Sheba, Meydan Grandstand 6th Floor, office 013',
+  taxId: 'AE100234567800003',
+  regNumber: '2309431',
+  email: 'billing@oranta.ae',
+  phone: '+971 4 555 0134',
+}
+
+const bank = {
+  bankName: 'BBVA',
+  bankAddress: 'Pg. del Mar, 32, 17220 Sant Feliu de Guíxols, Girona',
+  recipient: 'AGARO COIN AUCTION, S.L.',
+  iban: 'ES52 0182 5117 0702 0159 5495',
+  swift: 'BBVAESMMXXX',
+}
+
+const warehouse = { name: 'Main warehouse', address: 'Carrer de la Riera, 14, 17220 Sant Feliu de Guíxols' }
+
+const shortLines: InvoiceLine[] = [
+  line(1, '581936472', '12', 'Austria, 1 ducat 1915, Au', 1, 450, 0),
+  line(2, '581936473', '13', 'USA, 1 dollar 1921 Morgan, Ag', 2, 75, 0),
+  line(3, '581936480', '27', 'France, 20 francs 1860, Au', 1, 520, 0),
+  line(4, '581936491', '41', 'Coin album for 60 coins', 1, 40, 21),
+]
+
+const COINS = [
+  'Great Britain, 1 sovereign 1911, Au',
+  'Russia, 5 roubles 1899, Au',
+  'Spain, 8 escudos 1788, Au',
+  'Germany, 20 mark 1913 Prussia, Au',
+  'Netherlands, 10 gulden 1925, Au',
+  'Switzerland, 20 francs 1935 L, Au',
+  'Mexico, 50 pesos 1947, Au',
+  'Italy, 20 lire 1882, Au',
+  'Belgium, 5 francs 1869, Ag',
+  'Austria, 4 ducats 1915 restrike, Au',
+]
+
+const longLines: InvoiceLine[] = Array.from({ length: 28 }, (_, i) => {
+  const title = COINS[i % COINS.length] ?? 'Coin'
+  const isAccessory = i % 9 === 8
+  return line(
+    i + 1,
+    String(581937000 + i * 7),
+    String(100 + i),
+    isAccessory ? 'Coin capsule set, 30 mm' : title,
+    isAccessory ? 3 : 1,
+    isAccessory ? 12.5 : 180 + ((i * 97) % 900),
+    isAccessory ? 21 : 0,
+    'pcs',
+    i % 5 === 0 ? 5 : 0,
+  )
+})
+
+function line(
+  n: number,
+  article: string,
+  lot: string,
+  title: string,
+  quantity: number,
+  price: number,
+  vatRate: number,
+  unit = 'pcs',
+  discountPercent = 0,
+): InvoiceLine {
+  return {
+    id: `line-${n}`,
+    systemId: String(1000230 + n),
+    article,
+    lotNumber: lot,
+    auctionNumber: 'LB №125',
+    title,
+    quantity,
+    unit,
+    price,
+    discountPercent,
+    vatRate,
+  }
+}
+
+const base = {
+  date: '2025-12-06',
+  dueDate: '2025-12-16',
+  currency: 'EUR' as const,
+  pricesIncludeVat: true,
+  seller,
+  customer,
+  warehouse,
+  bank,
+  shipping: 25,
+  insurance: 10,
+}
+
+export const SAMPLE_INVOICES = {
+  short: { label: '4 items', invoice: { ...base, number: 'ESP00000002', lines: shortLines } satisfies Invoice },
+  long: { label: '28 items', invoice: { ...base, number: 'ESP00000003', lines: longLines } satisfies Invoice },
+} as const
+
+export type SampleKey = keyof typeof SAMPLE_INVOICES

@@ -1,0 +1,219 @@
+/**
+ * Invoice template — the per-organization settings of the invoice print form.
+ *
+ * Everything here is plain serialisable data: it can be stored in localStorage
+ * now and sent to the backend later without changes. Bump TEMPLATE_VERSION and
+ * add a migration in storage.ts when the shape changes.
+ */
+
+export const TEMPLATE_VERSION = 1
+
+/* ---------- Items table ---------- */
+
+export type ColumnKey =
+  | 'index'
+  | 'systemId'
+  | 'article'
+  | 'lotNumber'
+  | 'auctionNumber'
+  | 'title'
+  | 'quantity'
+  | 'unit'
+  | 'price'
+  | 'discount'
+  | 'vatRate'
+  | 'vatAmount'
+  | 'amount'
+
+export interface ColumnConfig {
+  key: ColumnKey
+  /** Header text printed on the invoice. Empty string falls back to the default label. */
+  label: string
+  visible: boolean
+}
+
+export interface ColumnMeta {
+  defaultLabel: string
+  /** Numbers are right-aligned (product rule). */
+  align: 'left' | 'right'
+  /** VAT-related columns are grouped in the editor (requirement: add/hide VAT columns). */
+  vat?: boolean
+  /** Short hint shown in the editor. */
+  hint: string
+}
+
+export const COLUMN_META: Record<ColumnKey, ColumnMeta> = {
+  index: { defaultLabel: '№', align: 'left', hint: 'Line number' },
+  systemId: { defaultLabel: 'System ID', align: 'left', hint: 'Internal product ID' },
+  article: { defaultLabel: 'Article', align: 'left', hint: 'Product article' },
+  lotNumber: { defaultLabel: 'Lot №', align: 'left', hint: 'Lot number at the auction' },
+  auctionNumber: { defaultLabel: 'Auction №', align: 'left', hint: 'Auction the lot was sold at' },
+  title: { defaultLabel: 'Description', align: 'left', hint: 'Product title' },
+  quantity: { defaultLabel: 'Quantity', align: 'right', hint: 'Number of units' },
+  unit: { defaultLabel: 'Unit', align: 'left', hint: 'Unit of measure' },
+  price: { defaultLabel: 'Price', align: 'right', hint: 'Unit price' },
+  discount: { defaultLabel: 'Discount', align: 'right', hint: 'Line discount, %' },
+  vatRate: { defaultLabel: 'VAT', align: 'right', vat: true, hint: 'VAT rate, %' },
+  vatAmount: { defaultLabel: 'VAT amount', align: 'right', vat: true, hint: 'VAT sum of the line' },
+  amount: { defaultLabel: 'Total', align: 'right', hint: 'Line total' },
+}
+
+/* ---------- Totals ---------- */
+
+export type TotalKey = 'subtotal' | 'discount' | 'vat' | 'shipping' | 'insurance' | 'grandTotal'
+
+export interface TotalConfig {
+  key: TotalKey
+  label: string
+  visible: boolean
+}
+
+export const TOTAL_META: Record<TotalKey, { defaultLabel: string; hint: string; locked?: boolean }> = {
+  subtotal: { defaultLabel: 'Subtotal', hint: 'Sum of all lines before discount' },
+  discount: { defaultLabel: 'Discount', hint: 'Sum of line discounts' },
+  vat: { defaultLabel: 'VAT', hint: 'One row per VAT rate, e.g. “VAT 21%”' },
+  shipping: { defaultLabel: 'Shipping costs', hint: 'Delivery and handling' },
+  insurance: { defaultLabel: 'Insurance', hint: 'Shipment insurance' },
+  grandTotal: { defaultLabel: 'Total', hint: 'Always shown on the invoice', locked: true },
+}
+
+/* ---------- Detail blocks ---------- */
+
+export type ContactField = 'address' | 'email' | 'phone' | 'website'
+export type CounterpartyField = 'address' | 'taxId' | 'regNumber' | 'email' | 'phone'
+export type PaymentField = 'bankName' | 'bankAddress' | 'recipient' | 'iban' | 'swift'
+
+export const CONTACT_FIELD_LABEL: Record<ContactField, string> = {
+  address: 'Address',
+  email: 'Email',
+  phone: 'Phone',
+  website: 'Website',
+}
+
+export const COUNTERPARTY_FIELD_LABEL: Record<CounterpartyField, string> = {
+  address: 'Address',
+  taxId: 'VAT ID',
+  regNumber: 'Registration number',
+  email: 'Email',
+  phone: 'Phone',
+}
+
+export const PAYMENT_FIELD_DEFAULT_LABEL: Record<PaymentField, string> = {
+  bankName: 'Bank',
+  bankAddress: 'Bank address',
+  recipient: 'Recipient',
+  iban: 'Bank account number',
+  swift: 'SWIFT/BIC',
+}
+
+export interface InvoiceTemplate {
+  version: typeof TEMPLATE_VERSION
+  id: string
+  name: string
+  isDefault: boolean
+  /** ISO timestamp of the last save. */
+  updatedAt: string
+
+  /** Document heading above the items table. */
+  title: string
+
+  logo: {
+    visible: boolean
+    /** Data URL of an uploaded image; null shows a placeholder in the editor and nothing on paper. */
+    src: string | null
+  }
+
+  /** Seller contacts printed in the header. */
+  contacts: {
+    visible: boolean
+    fields: Record<ContactField, boolean>
+  }
+
+  /** Customer (counterparty) block. */
+  counterparty: {
+    visible: boolean
+    label: string
+    fields: Record<CounterpartyField, boolean>
+  }
+
+  warehouse: {
+    visible: boolean
+    label: string
+    showAddress: boolean
+  }
+
+  payment: {
+    visible: boolean
+    title: string
+    fields: Record<PaymentField, { visible: boolean; label: string }>
+  }
+
+  columns: ColumnConfig[]
+  totals: TotalConfig[]
+
+  note: {
+    visible: boolean
+    text: string
+  }
+}
+
+/** Ids only need to be unique inside one browser profile. */
+export const createId = (): string =>
+  globalThis.crypto?.randomUUID?.() ?? `tpl-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+
+export function createDefaultColumns(): ColumnConfig[] {
+  const visible: ColumnKey[] = ['index', 'article', 'lotNumber', 'title', 'quantity', 'price', 'vatRate', 'amount']
+  const hidden: ColumnKey[] = ['systemId', 'auctionNumber', 'unit', 'discount', 'vatAmount']
+  return [
+    ...visible.map((key) => ({ key, label: COLUMN_META[key].defaultLabel, visible: true })),
+    ...hidden.map((key) => ({ key, label: COLUMN_META[key].defaultLabel, visible: false })),
+  ]
+}
+
+export function createDefaultTotals(): TotalConfig[] {
+  const order: TotalKey[] = ['subtotal', 'discount', 'vat', 'shipping', 'insurance', 'grandTotal']
+  return order.map((key) => ({ key, label: TOTAL_META[key].defaultLabel, visible: key !== 'discount' }))
+}
+
+export function createDefaultTemplate(overrides: Partial<InvoiceTemplate> = {}): InvoiceTemplate {
+  return {
+    version: TEMPLATE_VERSION,
+    id: createId(),
+    name: 'Standard invoice',
+    isDefault: false,
+    updatedAt: new Date().toISOString(),
+    title: 'Invoice',
+    logo: { visible: true, src: null },
+    contacts: {
+      visible: true,
+      fields: { address: false, email: true, phone: true, website: false },
+    },
+    counterparty: {
+      visible: true,
+      label: 'Customer',
+      fields: { address: true, taxId: false, regNumber: false, email: false, phone: false },
+    },
+    warehouse: { visible: false, label: 'Warehouse', showAddress: false },
+    payment: {
+      visible: true,
+      title: 'Payment instructions',
+      fields: {
+        bankName: { visible: true, label: PAYMENT_FIELD_DEFAULT_LABEL.bankName },
+        bankAddress: { visible: true, label: PAYMENT_FIELD_DEFAULT_LABEL.bankAddress },
+        recipient: { visible: false, label: PAYMENT_FIELD_DEFAULT_LABEL.recipient },
+        iban: { visible: true, label: PAYMENT_FIELD_DEFAULT_LABEL.iban },
+        swift: { visible: true, label: PAYMENT_FIELD_DEFAULT_LABEL.swift },
+      },
+    },
+    columns: createDefaultColumns(),
+    totals: createDefaultTotals(),
+    note: { visible: true, text: 'Payment is due within 10 days. Thank you!' },
+    ...overrides,
+  }
+}
+
+/** Header text for a column: the custom label, or the default when cleared. */
+export const columnLabel = (column: ColumnConfig): string =>
+  column.label.trim() || COLUMN_META[column.key].defaultLabel
+
+export const totalLabel = (total: TotalConfig): string => total.label.trim() || TOTAL_META[total.key].defaultLabel
