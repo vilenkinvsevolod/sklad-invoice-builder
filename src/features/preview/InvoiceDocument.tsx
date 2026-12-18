@@ -351,10 +351,15 @@ function Counterparty({ ctx }: { ctx: DocContext }) {
   )
 }
 
+const NO_WRAP = new Set<ColumnKey>(['systemId', 'article', 'lotNumber', 'auctionNumber'])
+
 function ItemsTable({ ctx, from, to, colWidths }: { ctx: DocContext; from: number; to: number; colWidths?: number[] }) {
   const { columns, invoice } = ctx
   // Pages share the column widths measured on the full table, so columns line up across pages.
   const fixed = Boolean(colWidths && colWidths.length === columns.length)
+  // With most columns on, a denser table still fits A4 without breaking header words.
+  const dense = columns.length >= 11
+  const cellX = dense ? 'px-1.5' : 'px-2'
   return (
     <table className={cn('w-full border-collapse', fixed && 'table-fixed')}>
       {fixed && (
@@ -365,12 +370,12 @@ function ItemsTable({ ctx, from, to, colWidths }: { ctx: DocContext; from: numbe
         </colgroup>
       )}
       <thead>
-        <tr className="bg-neutral-100 text-xs text-neutral-500">
+        <tr className={cn('bg-neutral-100 text-neutral-500', dense ? 'text-[11px]' : 'text-xs')}>
           {columns.map((c) => (
             <th
               key={c.key}
               scope="col"
-              className={cn('px-2 py-2.5 font-normal [overflow-wrap:anywhere]', COLUMN_META[c.key].align === 'right' ? 'text-right' : 'text-left')}
+              className={cn(cellX, 'py-2.5 align-bottom font-normal', COLUMN_META[c.key].align === 'right' ? 'text-right' : 'text-left')}
             >
               {columnLabel(c)}
             </th>
@@ -379,13 +384,22 @@ function ItemsTable({ ctx, from, to, colWidths }: { ctx: DocContext; from: numbe
       </thead>
       <tbody>
         {invoice.lines.slice(from, to).map((line, i) => (
-          <tr key={line.id} className="border-b border-neutral-200 text-xs">
+          <tr key={line.id} className={cn('border-b border-neutral-200', dense ? 'text-[11px]' : 'text-xs')}>
             {columns.map((c) => (
               <td
                 key={c.key}
-                className={cn('px-2 py-2.5 align-top', COLUMN_META[c.key].align === 'right' && 'text-right whitespace-nowrap')}
+                className={cn(
+                  cellX,
+                  'py-2.5 align-top',
+                  COLUMN_META[c.key].align === 'right' && 'text-right whitespace-nowrap',
+                  // Identifiers never break across lines.
+                  NO_WRAP.has(c.key) && 'whitespace-nowrap',
+                  // One line by default: the name column takes the free width and is cut with "…".
+                  c.key === 'title' && !ctx.template.fullProductNames && 'w-full max-w-0 truncate',
+                )}
+                title={c.key === 'title' && !ctx.template.fullProductNames ? line.title : undefined}
               >
-                {cellValue(c.key, line, from + i, invoice.pricesIncludeVat)}
+                {cellValue(c.key, line, from + i, ctx)}
               </td>
             ))}
           </tr>
@@ -411,7 +425,7 @@ function Totals({ ctx }: { ctx: DocContext }) {
             return totals.vat.map((v) => (
               <TotalRow
                 key={`vat-${v.rate}`}
-                label={`${label} ${formatPercent(v.rate)}${invoice.pricesIncludeVat ? ' (incl.)' : ''}`}
+                label={`${label} ${vatMark(v.rate, ctx)}${invoice.pricesIncludeVat ? ' (incl.)' : ''}`}
                 value={formatMoney(v.amount)}
               />
             ))
@@ -462,7 +476,14 @@ function Payment({ ctx }: { ctx: DocContext }) {
   )
 }
 
-function cellValue(key: ColumnKey, line: InvoiceLine, index: number, pricesIncludeVat: boolean): ReactNode {
+/** VAT as the template shows it: the rate ("21%") or the rate's code from the VAT reference ("A"). */
+function vatMark(rate: number, ctx: DocContext): string {
+  const code = ctx.invoice.vatCodes[rate]
+  return ctx.template.vatDisplay === 'code' && code ? code : formatPercent(rate)
+}
+
+function cellValue(key: ColumnKey, line: InvoiceLine, index: number, ctx: DocContext): ReactNode {
+  const { pricesIncludeVat } = ctx.invoice
   switch (key) {
     case 'index':
       return index + 1
@@ -485,7 +506,7 @@ function cellValue(key: ColumnKey, line: InvoiceLine, index: number, pricesInclu
     case 'discount':
       return line.discountPercent ? formatPercent(line.discountPercent) : '—'
     case 'vatRate':
-      return formatPercent(line.vatRate)
+      return vatMark(line.vatRate, ctx)
     case 'vatAmount':
       return formatMoney(calcLine(line, pricesIncludeVat).vatAmount)
     case 'amount':

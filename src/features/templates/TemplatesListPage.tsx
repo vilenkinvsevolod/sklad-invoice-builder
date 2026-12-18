@@ -117,7 +117,7 @@ export function TemplatesListPage({
       <ConfirmDialog
         open={confirmReset}
         title="Reset prototype data?"
-        description="All templates in this browser are replaced with the two starting ones."
+        description="All templates in this browser are replaced with the starting ones."
         confirmLabel="Reset"
         destructive
         onCancel={() => setConfirmReset(false)}
