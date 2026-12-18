@@ -37,9 +37,11 @@ interface EditorPageProps {
   isNew: boolean
   onSave: (template: InvoiceTemplate) => void
   onBack: () => void
+  /** Where the back button leads, e.g. "Sales invoices" when the editor was opened from printing. */
+  backLabel?: string
 }
 
-export function EditorPage({ saved, isNew, onSave, onBack }: EditorPageProps) {
+export function EditorPage({ saved, isNew, onSave, onBack, backLabel = 'Invoice templates' }: EditorPageProps) {
   const [draft, dispatch] = useReducer(templateReducer, saved)
   const [expanded, setExpanded] = useState<BlockId | null>('table')
   const [confirmLeave, setConfirmLeave] = useState(false)
@@ -76,7 +78,7 @@ export function EditorPage({ saved, isNew, onSave, onBack }: EditorPageProps) {
       <header className="no-print flex h-16 shrink-0 items-center gap-4 border-b border-border bg-background px-6">
         <Button variant="ghost" className="-ml-2 text-muted-foreground" onClick={() => (dirty ? setConfirmLeave(true) : onBack())}>
           <ArrowLeft />
-          Invoice templates
+          {backLabel}
         </Button>
         <label className="group flex min-w-0 flex-1 items-center gap-2">
           <Pencil className="size-4 shrink-0 text-muted-foreground" aria-hidden />

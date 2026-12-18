@@ -8,6 +8,7 @@ import {
   type InvoiceTemplate,
   type PaymentField,
   type TotalKey,
+  type VatDisplay,
 } from './template'
 
 /** Blocks that can be switched on and off as a whole. */
@@ -30,6 +31,8 @@ export type TemplateAction =
   | { type: 'toggleColumn'; key: ColumnKey; visible: boolean }
   | { type: 'moveColumn'; key: ColumnKey; toIndex: number }
   | { type: 'resetColumns' }
+  | { type: 'setFullProductNames'; value: boolean }
+  | { type: 'setVatDisplay'; value: VatDisplay }
   | { type: 'renameTotal'; key: TotalKey; label: string }
   | { type: 'toggleTotal'; key: TotalKey; visible: boolean }
   | { type: 'setNote'; text: string }
@@ -123,6 +126,12 @@ export function templateReducer(state: InvoiceTemplate, action: TemplateAction):
 
     case 'resetColumns':
       return { ...state, columns: createDefaultTemplate().columns }
+
+    case 'setFullProductNames':
+      return { ...state, fullProductNames: action.value }
+
+    case 'setVatDisplay':
+      return { ...state, vatDisplay: action.value }
 
     case 'renameTotal':
       return { ...state, totals: state.totals.map((t) => (t.key === action.key ? { ...t, label: action.label } : t)) }

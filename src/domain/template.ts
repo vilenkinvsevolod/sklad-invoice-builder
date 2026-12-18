@@ -6,7 +6,7 @@
  * add a migration in storage.ts when the shape changes.
  */
 
-export const TEMPLATE_VERSION = 1
+export const TEMPLATE_VERSION = 2
 
 /* ---------- Items table ---------- */
 
@@ -106,6 +106,8 @@ export const PAYMENT_FIELD_DEFAULT_LABEL: Record<PaymentField, string> = {
   swift: 'SWIFT/BIC',
 }
 
+export type VatDisplay = 'rate' | 'code'
+
 export interface InvoiceTemplate {
   version: typeof TEMPLATE_VERSION
   id: string
@@ -149,6 +151,10 @@ export interface InvoiceTemplate {
   }
 
   columns: ColumnConfig[]
+  /** Product names wrap to full length; otherwise they stay on one line and are cut with "…". */
+  fullProductNames: boolean
+  /** How VAT is shown in the table and totals: the rate ("21%") or its code from the VAT reference ("A"). */
+  vatDisplay: VatDisplay
   totals: TotalConfig[]
 
   note: {
@@ -206,8 +212,44 @@ export function createDefaultTemplate(overrides: Partial<InvoiceTemplate> = {}):
       },
     },
     columns: createDefaultColumns(),
+    fullProductNames: false,
+    vatDisplay: 'rate',
     totals: createDefaultTotals(),
     note: { visible: true, text: 'Payment is due within 10 days. Thank you!' },
+    ...overrides,
+  }
+}
+
+/** Every block, field, column and total switched on — to see the whole form at once. */
+export function createFullTemplate(overrides: Partial<InvoiceTemplate> = {}): InvoiceTemplate {
+  const base = createDefaultTemplate()
+  return {
+    ...base,
+    name: 'Full of fields invoice',
+    logo: { visible: true, src: null },
+    contacts: { visible: true, fields: { address: true, email: true, phone: true, website: true } },
+    counterparty: {
+      visible: true,
+      label: 'Customer',
+      fields: { address: true, taxId: true, regNumber: true, email: true, phone: true },
+    },
+    warehouse: { visible: true, label: 'Warehouse', showAddress: true },
+    payment: {
+      ...base.payment,
+      visible: true,
+      fields: Object.fromEntries(
+        Object.entries(base.payment.fields).map(([key, field]) => [key, { ...field, visible: true }]),
+      ) as InvoiceTemplate['payment']['fields'],
+    },
+    columns: (Object.keys(COLUMN_META) as ColumnKey[]).map((key) => ({
+      key,
+      label: COLUMN_META[key].defaultLabel,
+      visible: true,
+    })),
+    fullProductNames: true,
+    vatDisplay: 'code',
+    totals: base.totals.map((t) => ({ ...t, visible: true })),
+    note: { visible: true, text: base.note.text },
     ...overrides,
   }
 }
