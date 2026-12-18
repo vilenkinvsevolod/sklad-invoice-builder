@@ -1,0 +1,96 @@
+@import 'tailwindcss';
+@import '@fontsource/roboto/400.css';
+@import '@fontsource/roboto/500.css';
+@import '@fontsource/roboto/700.css';
+
+/*
+ * Design tokens from the Sklad design system (Figma: "(Склад) Дизайн система shadcn/ui").
+ * Names follow shadcn/ui so the components can move into the product as is.
+ */
+@theme {
+  --font-sans: 'Roboto', ui-sans-serif, system-ui, sans-serif;
+
+  --color-background: #ffffff;
+  --color-foreground: #0a0a0a;
+  --color-page: #fafafa;
+  --color-muted: #f5f5f5;
+  --color-muted-foreground: #737373;
+  --color-border: #e5e5e5;
+  --color-input: #e5e5e5;
+  --color-ring: #737373;
+
+  --color-primary: #0369a1;
+  --color-primary-foreground: #fafafa;
+  --color-primary-active: #0c4a6e;
+  --color-accent: #f0f9ff;
+  --color-accent-strong: #e0f2fe;
+  --color-accent-foreground: #0369a1;
+
+  --color-success: #059669;
+  --color-destructive: #dc2626;
+  --color-warning: #9a3412;
+  --color-warning-subtle: #fff7ed;
+
+  /* 36px controls use a 12px radius (product rule). */
+  --radius-control: 12px;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-page text-foreground font-sans antialiased;
+    font-size: 14px;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+
+/* ---------- Print: only the invoice sheet, at A4 ---------- */
+@page {
+  size: A4;
+  margin: 12mm 0;
+}
+
+@media print {
+  body {
+    background: #fff;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-root {
+    display: block !important;
+    overflow: visible !important;
+    height: auto !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+  .print-scale {
+    transform: none !important;
+    width: auto !important;
+    height: auto !important;
+  }
+  .invoice-sheet {
+    box-shadow: none !important;
+    margin: 0 !important;
+    min-height: 0 !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+  }
+  .invoice-sheet [data-block] {
+    outline: none !important;
+    background: transparent !important;
+  }
+  .invoice-sheet thead {
+    display: table-header-group;
+  }
+  .invoice-sheet tr {
+    break-inside: avoid;
+  }
+}
