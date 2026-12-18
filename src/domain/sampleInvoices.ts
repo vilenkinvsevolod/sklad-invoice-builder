@@ -1,4 +1,5 @@
 import type { Invoice, InvoiceLine } from './invoice'
+import { VAT_REFERENCES, assignVatCodes, type VatCountry } from './vatCodes'
 
 /**
  * Sample documents for the preview. Data mirrors the Figma print form
@@ -36,7 +37,7 @@ const warehouse = { name: 'Main warehouse', address: 'Carrer de la Riera, 14, 17
 
 const shortLines: InvoiceLine[] = [
   line(1, '581936472', '12', 'Austria, 1 ducat 1915, Au', 1, 450, 0),
-  line(2, '581936473', '13', 'USA, 1 dollar 1921 Morgan, Ag', 2, 75, 0),
+  line(2, '581936473', '13', 'USA, 1 dollar 1921 Morgan, Philadelphia mint, silver .900, NGC MS63 prooflike', 2, 75, 0),
   line(3, '581936480', '27', 'France, 20 francs 1860, Au', 1, 520, 0),
   line(4, '581936491', '41', 'Coin album for 60 coins', 1, 40, 21),
 ]
@@ -51,7 +52,7 @@ const COINS = [
   'Mexico, 50 pesos 1947, Au',
   'Italy, 20 lire 1882, Au',
   'Belgium, 5 francs 1869, Ag',
-  'Austria, 4 ducats 1915 restrike, Au',
+  'Austria-Hungary, 4 ducats 1915, Franz Joseph I, official restrike, gold .986, PCGS MS64',
 ]
 
 const longLines: InvoiceLine[] = Array.from({ length: 28 }, (_, i) => {
@@ -105,14 +106,27 @@ const base = {
   customer,
   warehouse,
   bank,
-  vatCodes: { 21: 'A', 10: 'B', 4: 'C', 0: 'D' },
   shipping: 25,
   insurance: 10,
 }
 
+const shortInvoice = { ...base, number: 'ESP00000002', lines: shortLines }
+const longInvoice = { ...base, number: 'ESP00000003', lines: longLines }
+
+/**
+ * The sample with rates and VAT codes of a country's VAT reference: the standard rate (21% in
+ * Spain) is replaced by the country's one, codes come from that reference.
+ */
+export function withVatReference(invoice: Omit<Invoice, 'vatCodes'>, country: VatCountry): Invoice {
+  const reference = VAT_REFERENCES[country]
+  const lines = invoice.lines.map((l) => (l.vatRate === 21 ? { ...l, vatRate: reference.standardRate } : l))
+  const rates = [...new Set(lines.map((l) => l.vatRate))]
+  return { ...invoice, lines, vatCodes: assignVatCodes(rates, reference) }
+}
+
 export const SAMPLE_INVOICES = {
-  short: { label: '4 items', invoice: { ...base, number: 'ESP00000002', lines: shortLines } satisfies Invoice },
-  long: { label: '28 items', invoice: { ...base, number: 'ESP00000003', lines: longLines } satisfies Invoice },
+  short: { label: '4 items', invoice: withVatReference(shortInvoice, 'ES') },
+  long: { label: '28 items', invoice: withVatReference(longInvoice, 'ES') },
 } as const
 
 export type SampleKey = keyof typeof SAMPLE_INVOICES

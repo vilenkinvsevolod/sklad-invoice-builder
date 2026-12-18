@@ -10,7 +10,7 @@ import {
   type PaymentField,
 } from '@/domain/template'
 import { PRINT_LIMITS } from '../../preview/sheet'
-import { GroupLabel, SectionShell } from '../SectionShell'
+import { SectionShell } from '../SectionShell'
 import type { SectionProps } from './types'
 
 const count = (flags: boolean[]) => `${flags.filter(Boolean).length} of ${flags.length} fields`
@@ -29,7 +29,6 @@ export function ContactsSection({ template, dispatch, expanded, onExpandedChange
       visible={visible}
       onVisibleChange={(v) => dispatch({ type: 'toggleBlock', block: 'contacts', visible: v })}
     >
-      <GroupLabel>Your organization's contacts in the header. Values come from the organization settings.</GroupLabel>
       <div className="grid grid-cols-2 gap-x-4">
         {keys.map((field) => (
           <Checkbox
@@ -68,7 +67,6 @@ export function CounterpartySection({ template, dispatch, expanded, onExpandedCh
         />
       </Field>
       <div className="flex flex-col gap-1">
-        <GroupLabel>The name is always shown. Empty fields are skipped automatically.</GroupLabel>
         <div className="grid grid-cols-2 gap-x-4">
           {keys.map((field) => (
             <Checkbox
@@ -135,7 +133,6 @@ export function PaymentSection({ template, dispatch, expanded, onExpandedChange 
         />
       </Field>
       <div className="flex flex-col gap-1">
-        <GroupLabel>Fields and their captions on the invoice</GroupLabel>
         <ul className="flex flex-col gap-1">
           {keys.map((field) => (
             <li key={field} className="flex items-center gap-2">

@@ -28,8 +28,9 @@ import { GroupLabel, SectionShell } from '../SectionShell'
 import type { SectionProps } from './types'
 
 const VAT_DISPLAY_OPTIONS = [
-  { value: 'rate', label: 'Rate · 21%' },
-  { value: 'code', label: 'Code · A, B, C' },
+  { value: 'rate', label: '21%' },
+  { value: 'code', label: 'A' },
+  { value: 'both', label: 'A 21%' },
 ] as const satisfies readonly { value: VatDisplay; label: string }[]
 
 /** Requirements 1 and 2: rename columns; add and hide columns, VAT amount included. */
@@ -93,25 +94,20 @@ export function ColumnsSection({ template, dispatch, expanded, onExpandedChange 
 
       <div className="flex flex-col gap-2">
         <GroupLabel>Display</GroupLabel>
-        <div className="flex flex-col gap-0.5">
-          <Checkbox
-            label="Show full product names"
-            checked={template.fullProductNames}
-            onCheckedChange={(value) => dispatch({ type: 'setFullProductNames', value })}
-          />
-          <p className="pl-6 text-xs text-muted-foreground">Otherwise a name stays on one line and is cut with “…”.</p>
-        </div>
-        <div className="flex flex-col gap-1">
-          <span className="text-[13px] text-muted-foreground">VAT shown as</span>
+        <Checkbox
+          label="Show full product names"
+          checked={template.fullProductNames}
+          onCheckedChange={(value) => dispatch({ type: 'setFullProductNames', value })}
+        />
+        {/* Codes come from References → VAT; totals always print the rate next to a code. */}
+        <div className="flex items-center justify-between gap-3">
+          <span>VAT in the table</span>
           <SegmentedControl
-            aria-label="VAT shown as"
+            aria-label="VAT in the table"
             value={template.vatDisplay}
             options={VAT_DISPLAY_OPTIONS}
             onChange={(value) => dispatch({ type: 'setVatDisplay', value })}
           />
-          <p className="text-xs text-muted-foreground">
-            Applies to the VAT column and totals. Codes come from the VAT rates reference, e.g. A, B, C, D in Austria.
-          </p>
         </div>
       </div>
 

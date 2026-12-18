@@ -41,7 +41,7 @@ export function AppShell({ children, onSalesInvoices }: AppShellProps) {
           <Logo className="h-9 w-[30px]" />
         </button>
 
-        <nav aria-label="Main" className="absolute left-1/2 flex -translate-x-1/2 items-center gap-1">
+        <nav aria-label="Main" className="flex min-w-0 flex-1 items-center justify-center gap-1 px-4">
           {MENU.map((entry) => (
             <MenuEntry key={entry.label} entry={entry} onSalesInvoices={onSalesInvoices} />
           ))}
@@ -52,7 +52,7 @@ export function AppShell({ children, onSalesInvoices }: AppShellProps) {
           <span className="ml-3">USD: 0.92</span>
         </p>
 
-        <div className="ml-auto flex items-center gap-2 pt-3">
+        <div className="flex shrink-0 items-center gap-2 pt-3">
           <IconButton label={theme === 'dark' ? 'Light theme' : 'Dark theme'} onClick={toggle}>
             {theme === 'dark' ? <Sun /> : <Moon />}
           </IconButton>

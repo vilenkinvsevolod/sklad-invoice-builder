@@ -150,16 +150,16 @@ export function DocumentsListPage({ documents, onPrint }: DocumentsListPageProps
       <div className="flex flex-wrap items-center gap-2 rounded-[12px] border border-border bg-card p-3">
         <span
           title={NOT_IN_PROTOTYPE}
-          className="inline-flex h-6 cursor-default items-center gap-1 rounded-md bg-primary px-2.5 text-xs font-medium text-primary-foreground"
+          className="inline-flex h-9 cursor-default items-center gap-2 rounded-[var(--radius-control)] bg-primary px-4 text-sm font-medium text-primary-foreground"
         >
-          <Plus className="size-3.5" />
+          <Plus className="size-4" />
           New Document
         </span>
         <ToolIcon label="Filters">
           <Filter />
         </ToolIcon>
-        <label className="flex h-6 w-[22.5rem] items-center gap-2 rounded-[6px] border border-border bg-background px-3 focus-within:border-ring">
-          <Search className="size-3.5 shrink-0 text-muted-foreground" />
+        <label className="flex h-9 w-[22.5rem] items-center gap-2 rounded-[var(--radius-control)] border border-border bg-background px-3 focus-within:border-ring">
+          <Search className="size-4 shrink-0 text-muted-foreground" />
           <span className="sr-only">Search documents</span>
           <input
             value={query}
@@ -191,7 +191,7 @@ export function DocumentsListPage({ documents, onPrint }: DocumentsListPageProps
           <Download />
         </ToolIcon>
         <ToolIcon
-          label={printTarget ? `Print ${printTarget.invoice.number}` : 'Print — select one document'}
+          label={printTarget ? `Print selected: ${printTarget.invoice.number}` : 'Print — select one document'}
           onClick={printTarget ? () => onPrint(printTarget) : undefined}
           disabled={!printTarget}
         >
@@ -202,7 +202,8 @@ export function DocumentsListPage({ documents, onPrint }: DocumentsListPageProps
         </ToolIcon>
       </div>
 
-      <div className="overflow-x-auto pb-1">
+      {/* Row actions sit in the row when the list is wide enough, otherwise they fold into ⋮. */}
+      <div className="@container overflow-x-auto pb-1">
         <div role="table" aria-label="Sales invoices" className="flex min-w-max flex-col gap-1">
           <div role="row" className="flex h-9 items-center overflow-hidden rounded-[12px] border border-border bg-muted text-muted-foreground">
             <Cell width={36} className="justify-center">
@@ -226,8 +227,8 @@ export function DocumentsListPage({ documents, onPrint }: DocumentsListPageProps
           {shown.map((d) => {
             const open = expanded.has(d.id)
             return (
-              <div key={d.id} role="rowgroup" className="overflow-hidden rounded-[12px] border border-border bg-card">
-                <div role="row" className="flex h-9 items-center transition-colors duration-150 hover:bg-page">
+              <div key={d.id} role="rowgroup" className="rounded-[12px] border border-border bg-card">
+                <div role="row" className={cn('group flex h-9 items-center transition-colors duration-150 hover:bg-page', open ? 'rounded-t-[11px]' : 'rounded-[11px]')}>
                   <Cell width={36} className="justify-center">
                     <RowCheck label={`Select ${d.invoice.number}`} checked={selected.has(d.id)} onChange={() => setSelected((s) => toggle(s, d.id))} />
                   </Cell>
@@ -248,7 +249,9 @@ export function DocumentsListPage({ documents, onPrint }: DocumentsListPageProps
                     </Cell>
                   ))}
                   <div className="flex-1" />
-                  <Cell width={36} className="justify-center">
+                  <RowActions doc={d} onPrint={onPrint} className="hidden pr-2 @min-[1640px]:flex" />
+                  {/* Stays in view when the list scrolls sideways on narrow screens. */}
+                  <Cell width={36} className="sticky right-0 justify-center rounded-r-[11px] bg-card transition-colors duration-150 group-hover:bg-page @min-[1640px]:hidden">
                     <RowMenu doc={d} onPrint={onPrint} />
                   </Cell>
                 </div>
@@ -287,7 +290,7 @@ function Cell({
 }
 
 function Divider() {
-  return <span aria-hidden className="mx-1 h-5 w-px bg-border" />
+  return <span aria-hidden className="mx-1 h-6 w-px bg-border" />
 }
 
 function ToolIcon({
@@ -312,7 +315,7 @@ function ToolIcon({
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        'flex size-6 items-center justify-center rounded-md border border-border [&_svg]:size-3.5',
+        'flex size-9 items-center justify-center rounded-[var(--radius-control)] border border-border [&_svg]:size-4',
         destructive ? 'text-destructive' : 'text-foreground',
         onClick ? 'transition-[background-color,transform] duration-150 ease-snappy hover:bg-muted active:scale-[0.97]' : 'cursor-default',
         'disabled:opacity-40',
@@ -337,12 +340,12 @@ function FilterSelect<T extends string>({
   options: readonly T[]
 }) {
   return (
-    <label className="relative flex h-6 items-center">
+    <label className="relative flex h-9 items-center">
       <span className="sr-only">{label}</span>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value as T | '')}
-        className="h-6 w-[136px] appearance-none truncate rounded-lg border border-input bg-muted/30 pr-7 pl-2.5 text-sm text-foreground outline-none focus:border-ring"
+        className="h-9 w-[148px] appearance-none truncate rounded-[var(--radius-control)] border border-input bg-muted/30 pr-8 pl-3 text-sm text-foreground outline-none focus:border-ring"
       >
         <option value="">{all}</option>
         {options.map((o) => (
@@ -351,7 +354,7 @@ function FilterSelect<T extends string>({
           </option>
         ))}
       </select>
-      <ChevronDown className="pointer-events-none absolute right-2 size-3.5 text-muted-foreground" />
+      <ChevronDown className="pointer-events-none absolute right-3 size-4 text-muted-foreground" />
     </label>
   )
 }
@@ -368,6 +371,34 @@ function RowCheck({ label, checked, onChange }: { label: string; checked: boolea
         {checked === 'indeterminate' ? <Minus className="size-3" strokeWidth={3} /> : <Check className="size-3" strokeWidth={3} />}
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
+  )
+}
+
+/** The same actions as the ⋮ menu, as icon buttons in the row. */
+function RowActions({ doc, onPrint, className }: { doc: SalesDocument; onPrint: (doc: SalesDocument) => void; className?: string }) {
+  const action = (label: string, icon: ReactNode, onClick?: () => void, destructive?: boolean) => (
+    <button
+      type="button"
+      aria-label={`${label} ${doc.invoice.number}`}
+      title={onClick ? label : `${label} · ${NOT_IN_PROTOTYPE}`}
+      onClick={onClick}
+      className={cn(
+        'flex size-7 items-center justify-center rounded-lg [&_svg]:size-4',
+        destructive ? 'text-destructive' : 'text-muted-foreground',
+        onClick ? 'transition-[background-color,color,transform] duration-150 ease-snappy hover:bg-muted hover:text-foreground active:scale-[0.97]' : 'cursor-default',
+      )}
+    >
+      {icon}
+    </button>
+  )
+  return (
+    <div className={cn('items-center gap-0.5', className)}>
+      {action('Edit', <SquarePen />)}
+      {action('Copy', <Copy />)}
+      {action('Export to Excel', <Download />)}
+      {action('Print', <Printer />, () => onPrint(doc))}
+      {action('Move to bin', <Trash2 />, undefined, true)}
+    </div>
   )
 }
 
@@ -442,7 +473,7 @@ function RowMenu({ doc, onPrint }: { doc: SalesDocument; onPrint: (doc: SalesDoc
 function DocumentLines({ doc }: { doc: SalesDocument }) {
   const { lines, pricesIncludeVat } = doc.invoice
   return (
-    <div className="border-t border-border bg-page/60 px-[72px] py-2">
+    <div className="rounded-b-[11px] border-t border-border bg-page/60 px-[72px] py-2">
       <table className="w-full max-w-[960px] text-[13px]">
         <thead className="text-muted-foreground">
           <tr>
