@@ -34,6 +34,30 @@ export function addDays(iso: string, days: number): string {
   return date.toISOString().slice(0, 10)
 }
 
+/** Whole calendar days from one ISO date to another; negative when `to` is earlier. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000)
+}
+
+/** Today in the viewer's time zone, yyyy-mm-dd. */
+export function todayIso(now = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
+/**
+ * Typed date → ISO: “20.12.2026” (also with / or -, one-digit day and month) → “2026-12-20”.
+ * Null when the text is not a real calendar date, e.g. 31.02.2026.
+ */
+export function parseDate(text: string): string | null {
+  const match = text.trim().match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/)
+  if (!match) return null
+  const [, d = '', m = '', y = ''] = match
+  const iso = `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`
+  const date = new Date(`${iso}T00:00:00Z`)
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === iso ? iso : null
+}
+
 export function formatQuantity(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(3).replace(/0+$/, '')
 }

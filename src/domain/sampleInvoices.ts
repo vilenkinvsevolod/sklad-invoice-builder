@@ -1,4 +1,5 @@
 import type { Invoice, InvoiceLine } from './invoice'
+import { addDays, todayIso } from './format'
 import { assignVatCodes } from './vatCodes'
 
 /**
@@ -109,9 +110,12 @@ function line(
   }
 }
 
+/** Issued today, so "Valid until" on the sheet matches the date in the editor. */
+const today = todayIso()
+
 const base = {
-  date: '2025-12-06',
-  dueDate: '2025-12-16',
+  date: today,
+  dueDate: addDays(today, 10),
   currency: 'EUR' as const,
   pricesIncludeVat: true,
   seller,

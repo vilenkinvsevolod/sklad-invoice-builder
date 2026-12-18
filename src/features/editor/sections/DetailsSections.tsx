@@ -1,5 +1,6 @@
-import { CalendarClock, Contact, CreditCard, StickyNote, UserRound, Warehouse } from 'lucide-react'
+import { ArrowRightLeft, CalendarClock, Contact, CreditCard, StickyNote, UserRound, Warehouse } from 'lucide-react'
 import { Checkbox } from '@/components/ui/Checkbox'
+import { DateInput } from '@/components/ui/DateInput'
 import { Field, FitInput, Input, Textarea } from '@/components/ui/Input'
 import {
   CONTACT_FIELD_LABEL,
@@ -9,6 +10,7 @@ import {
   type CounterpartyField,
   type PaymentField,
 } from '@/domain/template'
+import { addDays, daysBetween, todayIso } from '@/domain/format'
 import { PRINT_LIMITS } from '../../preview/sheet'
 import { SectionShell } from '../SectionShell'
 import type { SectionProps } from './types'
@@ -85,6 +87,7 @@ export function CounterpartySection({ template, dispatch, expanded, onExpandedCh
 /** The date the invoice is valid until: the invoice date plus a term in days. */
 export function ValiditySection({ template, dispatch, expanded, onExpandedChange }: SectionProps) {
   const { visible, label, days } = template.validity
+  const today = todayIso()
   return (
     <SectionShell
       icon={CalendarClock}
@@ -104,19 +107,36 @@ export function ValiditySection({ template, dispatch, expanded, onExpandedChange
           onValueChange={(v) => dispatch({ type: 'setValidityLabel', label: v })}
         />
       </Field>
-      <Field label="Days after the invoice date" htmlFor="val-days">
-        <Input
-          id="val-days"
-          type="number"
-          inputMode="numeric"
-          min={0}
-          max={365}
-          step={1}
-          value={days}
-          onChange={(e) => dispatch({ type: 'setValidityDays', days: e.target.valueAsNumber })}
-          className="w-32 text-right"
-        />
-      </Field>
+      {/* Days and date are two views of one term: either one can be set, the other follows. */}
+      <div className="flex items-end gap-2">
+        <div className="min-w-0 flex-1">
+          <Field label="Days after issue" htmlFor="val-days">
+            <Input
+              id="val-days"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={365}
+              step={1}
+              value={days}
+              onChange={(e) => dispatch({ type: 'setValidityDays', days: e.target.valueAsNumber })}
+              className="text-right tabular-nums"
+            />
+          </Field>
+        </div>
+        <ArrowRightLeft className="mb-2.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+        <div className="min-w-0 flex-1">
+          <Field label="Date if issued today" htmlFor="val-date">
+            <DateInput
+              id="val-date"
+              value={addDays(today, days)}
+              min={today}
+              max={addDays(today, 365)}
+              onChange={(iso) => dispatch({ type: 'setValidityDays', days: daysBetween(today, iso) })}
+            />
+          </Field>
+        </div>
+      </div>
     </SectionShell>
   )
 }

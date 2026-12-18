@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, formatDate, formatMoney, formatPercent } from './format'
+import { addDays, daysBetween, formatDate, formatMoney, formatPercent, parseDate, todayIso } from './format'
 
 describe('format', () => {
   it('groups thousands with a no-break space and keeps two decimals', () => {
@@ -23,5 +23,34 @@ describe('addDays', () => {
     expect(addDays('2025-12-06', 10)).toBe('2025-12-16')
     expect(addDays('2025-12-28', 10)).toBe('2026-01-07')
     expect(addDays('2024-02-28', 1)).toBe('2024-02-29')
+  })
+})
+
+describe('daysBetween', () => {
+  it('counts calendar days both ways', () => {
+    expect(daysBetween('2026-12-18', '2026-12-20')).toBe(2)
+    expect(daysBetween('2026-12-18', '2027-01-01')).toBe(14)
+    expect(daysBetween('2026-12-20', '2026-12-18')).toBe(-2)
+  })
+})
+
+describe('parseDate', () => {
+  it('reads dd.mm.yyyy and its variants', () => {
+    expect(parseDate('20.12.2026')).toBe('2026-12-20')
+    expect(parseDate(' 2/1/2027 ')).toBe('2027-01-02')
+    expect(parseDate('05-03-2027')).toBe('2027-03-05')
+  })
+
+  it('rejects text that is not a real date', () => {
+    expect(parseDate('31.02.2026')).toBeNull()
+    expect(parseDate('2026-12-20')).toBeNull()
+    expect(parseDate('20.12.26')).toBeNull()
+    expect(parseDate('')).toBeNull()
+  })
+})
+
+describe('todayIso', () => {
+  it('uses the local calendar date', () => {
+    expect(todayIso(new Date(2026, 11, 18, 23, 59))).toBe('2026-12-18')
   })
 })
