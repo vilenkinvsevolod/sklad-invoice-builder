@@ -1,84 +1,474 @@
-import { Printer } from 'lucide-react'
-import { Button } from '@/components/ui/Button'
-import { calcTotals } from '@/domain/calc'
-import { formatDate, formatMoney } from '@/domain/format'
+import * as CheckboxPrimitive from '@radix-ui/react-checkbox'
+import {
+  ArrowUp,
+  CalendarDays,
+  Check,
+  ChevronDown,
+  CircleDollarSign,
+  Copy,
+  Download,
+  Filter,
+  Minus,
+  MoreVertical,
+  PackageCheck,
+  Plus,
+  Printer,
+  Search,
+  SquarePen,
+  Trash2,
+} from 'lucide-react'
+import { Fragment, useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
+import { calcLine, calcTotals } from '@/domain/calc'
+import { formatDate, formatMoney, formatPercent, formatQuantity } from '@/domain/format'
 import type { DocumentStatus, PaymentStatus, SalesDocument } from '@/domain/sampleDocuments'
 import { cn } from '@/lib/cn'
+import { useDismiss } from '@/lib/useDismiss'
+import { usePresence } from '@/lib/usePresence'
+
+/**
+ * Sales invoices list, laid out as in the live product (Sales → Sales invoice):
+ * toolbar card, a header row and one card per document. Print is wired —
+ * from the row menu or from the toolbar for the selected document; the other actions are shown for context.
+ */
 
 interface DocumentsListPageProps {
   documents: SalesDocument[]
   onPrint: (doc: SalesDocument) => void
 }
 
+const NOT_IN_PROTOTYPE = 'Not part of the prototype'
+
 const STATUS_STYLE: Record<DocumentStatus, string> = {
-  Draft: 'bg-neutral-100 text-neutral-600',
-  Reserved: 'bg-teal-50 text-teal-700',
-  Shipped: 'bg-sky-50 text-sky-700',
-  Done: 'bg-emerald-50 text-emerald-700',
+  Draft: 'bg-muted text-muted-foreground',
+  Reserved: 'bg-warning-subtle text-warning',
+  Shipped: 'bg-accent text-accent-foreground',
+  Done: 'bg-success-soft text-success',
 }
 
-const PAYMENT_DOT: Record<PaymentStatus, string> = {
-  'Not paid': 'bg-red-600',
-  'Partially paid': 'bg-orange-500',
-  Paid: 'bg-emerald-600',
+const PAYMENT_STYLE: Record<PaymentStatus, string> = {
+  'Not paid': 'text-destructive',
+  'Partially paid': 'text-payment-partial',
+  Paid: 'text-success',
 }
 
-/** Sales invoices list — the starting point of the print scenario. */
+interface Column {
+  key: string
+  label: string
+  width: number
+  sortable?: boolean
+  align?: 'right'
+  render: (d: SalesDocument) => ReactNode
+}
+
+const COLUMNS: Column[] = [
+  { key: 'number', label: '№', width: 104, sortable: true, render: (d) => d.invoice.number },
+  { key: 'date', label: 'Date', width: 96, sortable: true, render: (d) => formatDate(d.invoice.date) },
+  {
+    key: 'status',
+    label: 'Status',
+    width: 116,
+    sortable: true,
+    render: (d) => (
+      <span title={NOT_IN_PROTOTYPE} className={cn('inline-flex h-5 items-center gap-0.5 rounded-full pr-1.5 pl-2 text-xs', STATUS_STYLE[d.status])}>
+        {d.status}
+        <ChevronDown className="size-3" />
+      </span>
+    ),
+  },
+  { key: 'type', label: 'Type', width: 64, render: (d) => d.type },
+  { key: 'counterparty', label: 'Counterparty', width: 160, sortable: true, render: (d) => d.invoice.customer.name },
+  { key: 'warehouse', label: 'Warehouse', width: 120, render: (d) => d.invoice.warehouse.name },
+  {
+    key: 'amount',
+    label: 'Amount',
+    width: 112,
+    sortable: true,
+    align: 'right',
+    render: (d) => formatMoney(calcTotals(d.invoice).grandTotal),
+  },
+  { key: 'currency', label: 'Curr.', width: 48, render: (d) => d.invoice.currency },
+  {
+    key: 'payment',
+    label: 'Payment',
+    width: 120,
+    render: (d) => (
+      <span className={cn('flex items-center gap-1.5 text-xs font-medium', PAYMENT_STYLE[d.payment])}>
+        <span className="size-1.5 rounded-full bg-current" />
+        {d.payment}
+      </span>
+    ),
+  },
+  { key: 'comment', label: 'Comment', width: 140, render: (d) => d.comment },
+  {
+    key: 'modified',
+    label: 'Modified',
+    width: 168,
+    sortable: true,
+    render: (d) => {
+      const [date = '', time = ''] = d.modified.split(' ')
+      return `${formatDate(date)} ${time}`
+    },
+  },
+  { key: 'responsible', label: 'Responsible', width: 120, render: (d) => d.responsible },
+]
+
+const STATUSES: DocumentStatus[] = ['Draft', 'Reserved', 'Shipped', 'Done']
+const PAYMENTS: PaymentStatus[] = ['Not paid', 'Partially paid', 'Paid']
+
 export function DocumentsListPage({ documents, onPrint }: DocumentsListPageProps) {
+  const [query, setQuery] = useState('')
+  const [status, setStatus] = useState<DocumentStatus | ''>('')
+  const [payment, setPayment] = useState<PaymentStatus | ''>('')
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [expanded, setExpanded] = useState<Set<string>>(new Set())
+
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return documents.filter(
+      (d) =>
+        (!status || d.status === status) &&
+        (!payment || d.payment === payment) &&
+        (!q || [d.invoice.number, d.invoice.customer.name, d.comment, d.responsible].some((v) => v.toLowerCase().includes(q))),
+    )
+  }, [documents, query, status, payment])
+
+  const toggle = (set: Set<string>, id: string) => {
+    const next = new Set(set)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    return next
+  }
+
+  const selectedShown = shown.filter((d) => selected.has(d.id))
+  const allChecked = shown.length > 0 && selectedShown.length === shown.length
+  const printTarget = selectedShown.length === 1 ? selectedShown[0] : undefined
+
   return (
-    <div className="mx-auto flex max-w-[1400px] flex-col gap-6 px-10 py-8">
-      <div>
-        <h1 className="text-2xl">Sales invoices</h1>
-        <p className="mt-1 text-muted-foreground">Print opens the invoice with the default template; another one can be chosen there.</p>
+    <div className="flex min-w-0 flex-col gap-2 p-5">
+      <h1 className="text-sm">Sales Invoice</h1>
+
+      <div className="flex flex-wrap items-center gap-2 rounded-[12px] border border-border bg-card p-3">
+        <span
+          title={NOT_IN_PROTOTYPE}
+          className="inline-flex h-6 cursor-default items-center gap-1 rounded-md bg-primary px-2.5 text-xs font-medium text-primary-foreground"
+        >
+          <Plus className="size-3.5" />
+          New Document
+        </span>
+        <ToolIcon label="Filters">
+          <Filter />
+        </ToolIcon>
+        <label className="flex h-6 w-[22.5rem] items-center gap-2 rounded-[6px] border border-border bg-background px-3 focus-within:border-ring">
+          <Search className="size-3.5 shrink-0 text-muted-foreground" />
+          <span className="sr-only">Search documents</span>
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search"
+            className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+          />
+        </label>
+        <Divider />
+        <FilterSelect label="Status" value={status} onChange={setStatus} all="All statuses" options={STATUSES} />
+        <FilterSelect label="Payment" value={payment} onChange={setPayment} all="All payments" options={PAYMENTS} />
+        <ToolIcon label="Period">
+          <CalendarDays />
+        </ToolIcon>
+        <Divider />
+        <ToolIcon label="Payment">
+          <CircleDollarSign />
+        </ToolIcon>
+        <ToolIcon label="Shipment">
+          <PackageCheck />
+        </ToolIcon>
+        <ToolIcon label="Edit">
+          <SquarePen />
+        </ToolIcon>
+        <ToolIcon label="Copy">
+          <Copy />
+        </ToolIcon>
+        <ToolIcon label="Export to Excel">
+          <Download />
+        </ToolIcon>
+        <ToolIcon
+          label={printTarget ? `Print ${printTarget.invoice.number}` : 'Print — select one document'}
+          onClick={printTarget ? () => onPrint(printTarget) : undefined}
+          disabled={!printTarget}
+        >
+          <Printer />
+        </ToolIcon>
+        <ToolIcon label="Move to bin" destructive>
+          <Trash2 />
+        </ToolIcon>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-border bg-background">
-        <table className="w-full border-collapse">
-          <thead>
-            <tr className="bg-muted text-left text-[13px] text-muted-foreground">
-              <th scope="col" className="px-4 py-3 font-normal">№</th>
-              <th scope="col" className="px-4 py-3 font-normal">Date</th>
-              <th scope="col" className="px-4 py-3 font-normal">Status</th>
-              <th scope="col" className="px-4 py-3 font-normal">Counterparty</th>
-              <th scope="col" className="px-4 py-3 font-normal">Warehouse</th>
-              <th scope="col" className="px-4 py-3 text-right font-normal">Items</th>
-              <th scope="col" className="px-4 py-3 text-right font-normal">Amount</th>
-              <th scope="col" className="px-4 py-3 font-normal">Curr.</th>
-              <th scope="col" className="px-4 py-3 font-normal">Payment</th>
-              <th scope="col" className="w-16 px-4 py-3 font-normal">
-                <span className="sr-only">Print</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {documents.map((d) => (
-              <tr key={d.id} className="group border-t border-border transition-colors duration-150 hover:bg-sky-50/40">
-                <td className="px-4 py-2.5 font-medium text-primary">{d.invoice.number}</td>
-                <td className="px-4 py-2.5">{formatDate(d.invoice.date)}</td>
-                <td className="px-4 py-2.5">
-                  <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium', STATUS_STYLE[d.status])}>{d.status}</span>
-                </td>
-                <td className="px-4 py-2.5">{d.invoice.customer.name}</td>
-                <td className="px-4 py-2.5">{d.invoice.warehouse.name}</td>
-                <td className="px-4 py-2.5 text-right">{d.invoice.lines.length}</td>
-                <td className="px-4 py-2.5 text-right whitespace-nowrap">{formatMoney(calcTotals(d.invoice).grandTotal)}</td>
-                <td className="px-4 py-2.5">{d.invoice.currency}</td>
-                <td className="px-4 py-2.5">
-                  <span className="flex items-center gap-1.5 text-[13px]">
-                    <span className={cn('size-1.5 rounded-full', PAYMENT_DOT[d.payment])} />
-                    {d.payment}
-                  </span>
-                </td>
-                <td className="px-4 py-1.5 text-right">
-                  <Button size="icon" variant="ghost" title="Print" aria-label={`Print ${d.invoice.number}`} onClick={() => onPrint(d)}>
-                    <Printer />
-                  </Button>
-                </td>
-              </tr>
+      <div className="overflow-x-auto pb-1">
+        <div role="table" aria-label="Sales invoices" className="flex min-w-max flex-col gap-1">
+          <div role="row" className="flex h-9 items-center overflow-hidden rounded-[12px] border border-border bg-muted text-muted-foreground">
+            <Cell width={36} className="justify-center">
+              <RowCheck
+                label="Select all documents"
+                checked={allChecked ? true : selectedShown.length > 0 ? 'indeterminate' : false}
+                onChange={() => setSelected(allChecked ? new Set() : new Set(shown.map((d) => d.id)))}
+              />
+            </Cell>
+            <Cell width={36} />
+            {COLUMNS.map((c) => (
+              <Cell key={c.key} width={c.width} role="columnheader" className={cn('border-r border-border pr-0', c.align === 'right' && 'justify-end')}>
+                <span className={cn('min-w-0 truncate', c.align === 'right' && 'order-2 pr-2')}>{c.label}</span>
+                {c.sortable && <ArrowUp className={cn('size-3.5 shrink-0 opacity-70', c.align === 'right' ? 'order-1 mr-auto ml-1' : 'mr-2 ml-auto')} />}
+              </Cell>
             ))}
-          </tbody>
-        </table>
+            <div className="flex-1" />
+            <Cell width={36} />
+          </div>
+
+          {shown.map((d) => {
+            const open = expanded.has(d.id)
+            return (
+              <div key={d.id} role="rowgroup" className="overflow-hidden rounded-[12px] border border-border bg-card">
+                <div role="row" className="flex h-9 items-center transition-colors duration-150 hover:bg-page">
+                  <Cell width={36} className="justify-center">
+                    <RowCheck label={`Select ${d.invoice.number}`} checked={selected.has(d.id)} onChange={() => setSelected((s) => toggle(s, d.id))} />
+                  </Cell>
+                  <Cell width={36} className="justify-center">
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      aria-label={`${open ? 'Hide' : 'Show'} products of ${d.invoice.number}`}
+                      onClick={() => setExpanded((s) => toggle(s, d.id))}
+                      className="flex size-6 items-center justify-center rounded-md hover:bg-muted"
+                    >
+                      <ChevronDown className={cn('size-4 transition-transform duration-200 ease-snappy', open && 'rotate-180')} />
+                    </button>
+                  </Cell>
+                  {COLUMNS.map((c) => (
+                    <Cell key={c.key} width={c.width} role="cell" className={cn(c.align === 'right' && 'justify-end pr-3')}>
+                      {c.render(d)}
+                    </Cell>
+                  ))}
+                  <div className="flex-1" />
+                  <Cell width={36} className="justify-center">
+                    <RowMenu doc={d} onPrint={onPrint} />
+                  </Cell>
+                </div>
+                {open && <DocumentLines doc={d} />}
+              </div>
+            )
+          })}
+
+          {shown.length === 0 && (
+            <p className="rounded-[12px] border border-border bg-card px-4 py-6 text-center text-sm text-muted-foreground">
+              No documents match the filters.
+            </p>
+          )}
+        </div>
       </div>
+    </div>
+  )
+}
+
+function Cell({
+  width,
+  className,
+  children,
+  role,
+}: {
+  width: number
+  className?: string
+  children?: ReactNode
+  role?: 'cell' | 'columnheader'
+}) {
+  return (
+    <span role={role} style={{ width }} className={cn('flex h-full min-w-0 shrink-0 items-center overflow-hidden px-1 text-sm whitespace-nowrap', className)}>
+      {children}
+    </span>
+  )
+}
+
+function Divider() {
+  return <span aria-hidden className="mx-1 h-5 w-px bg-border" />
+}
+
+function ToolIcon({
+  label,
+  children,
+  onClick,
+  disabled,
+  destructive,
+}: {
+  label: string
+  children: ReactNode
+  onClick?: () => void
+  disabled?: boolean
+  destructive?: boolean
+}) {
+  const wired = Boolean(onClick) || disabled !== undefined
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={wired ? label : `${label} · ${NOT_IN_PROTOTYPE}`}
+      onClick={onClick}
+      disabled={disabled}
+      className={cn(
+        'flex size-6 items-center justify-center rounded-md border border-border [&_svg]:size-3.5',
+        destructive ? 'text-destructive' : 'text-foreground',
+        onClick ? 'transition-[background-color,transform] duration-150 ease-snappy hover:bg-muted active:scale-[0.97]' : 'cursor-default',
+        'disabled:opacity-40',
+      )}
+    >
+      {children}
+    </button>
+  )
+}
+
+function FilterSelect<T extends string>({
+  label,
+  value,
+  onChange,
+  all,
+  options,
+}: {
+  label: string
+  value: T | ''
+  onChange: (value: T | '') => void
+  all: string
+  options: readonly T[]
+}) {
+  return (
+    <label className="relative flex h-6 items-center">
+      <span className="sr-only">{label}</span>
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value as T | '')}
+        className="h-6 w-[136px] appearance-none truncate rounded-lg border border-input bg-muted/30 pr-7 pl-2.5 text-sm text-foreground outline-none focus:border-ring"
+      >
+        <option value="">{all}</option>
+        {options.map((o) => (
+          <option key={o} value={o}>
+            {o}
+          </option>
+        ))}
+      </select>
+      <ChevronDown className="pointer-events-none absolute right-2 size-3.5 text-muted-foreground" />
+    </label>
+  )
+}
+
+function RowCheck({ label, checked, onChange }: { label: string; checked: boolean | 'indeterminate'; onChange: () => void }) {
+  return (
+    <CheckboxPrimitive.Root
+      aria-label={label}
+      checked={checked}
+      onCheckedChange={onChange}
+      className="flex size-4 items-center justify-center rounded-[4px] border border-muted-foreground/40 bg-background data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground"
+    >
+      <CheckboxPrimitive.Indicator>
+        {checked === 'indeterminate' ? <Minus className="size-3" strokeWidth={3} /> : <Check className="size-3" strokeWidth={3} />}
+      </CheckboxPrimitive.Indicator>
+    </CheckboxPrimitive.Root>
+  )
+}
+
+const MENU_WIDTH = 176
+
+function RowMenu({ doc, onPrint }: { doc: SalesDocument; onPrint: (doc: SalesDocument) => void }) {
+  const [open, setOpen] = useState(false)
+  // The menu is fixed to the viewport: row cards clip their content.
+  const [at, setAt] = useState({ top: 0, left: 0 })
+  const presence = usePresence(open)
+  const ref = useRef<HTMLDivElement>(null)
+  const close = useCallback(() => setOpen(false), [])
+  useDismiss(ref, open, close)
+
+  const item = (label: string, action?: () => void, destructive?: boolean) => (
+    <button
+      type="button"
+      role="menuitem"
+      aria-disabled={!action}
+      title={action ? undefined : NOT_IN_PROTOTYPE}
+      onClick={() => {
+        if (!action) return
+        setOpen(false)
+        action()
+      }}
+      className={cn(
+        'flex h-8 w-full items-center rounded-lg px-2.5 text-left text-sm',
+        action ? 'hover:bg-muted' : 'cursor-default',
+        destructive ? 'text-destructive' : !action && 'text-muted-foreground',
+      )}
+    >
+      {label}
+    </button>
+  )
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        aria-label={`Actions for ${doc.invoice.number}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect()
+          setAt({ top: r.bottom + 4, left: r.right - MENU_WIDTH })
+          setOpen((v) => !v)
+        }}
+        className="flex size-6 items-center justify-center rounded-md hover:bg-muted"
+      >
+        <MoreVertical className="size-4" />
+      </button>
+      {presence.mounted && (
+        <div
+          role="menu"
+          data-state={presence.state}
+          style={{ top: at.top, left: at.left, width: MENU_WIDTH }}
+          className="pop fixed z-40 origin-top-right rounded-xl border border-border bg-popover p-1 shadow-lg"
+        >
+          {item('Edit')}
+          {item('Copy')}
+          {item('Export to Excel')}
+          {item('Print', () => onPrint(doc))}
+          <div className="my-1 h-px bg-border" />
+          {item('Move to bin', undefined, true)}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Products of the document, shown under its row (the row's chevron). */
+function DocumentLines({ doc }: { doc: SalesDocument }) {
+  const { lines, pricesIncludeVat } = doc.invoice
+  return (
+    <div className="border-t border-border bg-page/60 px-[72px] py-2">
+      <table className="w-full max-w-[960px] text-[13px]">
+        <thead className="text-muted-foreground">
+          <tr>
+            <th className="py-1 pr-4 text-left font-normal">Article</th>
+            <th className="py-1 pr-4 text-left font-normal">Title</th>
+            <th className="py-1 pr-4 text-right font-normal">Qty</th>
+            <th className="py-1 pr-4 text-right font-normal">Price</th>
+            <th className="py-1 pr-4 text-right font-normal">VAT</th>
+            <th className="py-1 text-right font-normal">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          {lines.map((l) => (
+            <Fragment key={l.id}>
+              <tr className="border-t border-border/60">
+                <td className="py-1 pr-4">{l.article}</td>
+                <td className="py-1 pr-4">{l.title}</td>
+                <td className="py-1 pr-4 text-right">{formatQuantity(l.quantity)}</td>
+                <td className="py-1 pr-4 text-right whitespace-nowrap">{formatMoney(l.price)}</td>
+                <td className="py-1 pr-4 text-right">{formatPercent(l.vatRate)}</td>
+                <td className="py-1 text-right whitespace-nowrap">{formatMoney(calcLine(l, pricesIncludeVat).amount)}</td>
+              </tr>
+            </Fragment>
+          ))}
+        </tbody>
+      </table>
     </div>
   )
 }
