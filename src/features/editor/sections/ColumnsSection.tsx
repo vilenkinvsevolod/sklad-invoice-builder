@@ -18,7 +18,7 @@ import { EyeOff, GripVertical, Plus, RotateCcw, Table2 } from 'lucide-react'
 import type { Dispatch } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
-import { RadioGroup } from '@/components/ui/RadioGroup'
+import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { Field, FitInput } from '@/components/ui/Input'
 import { COLUMN_META, type ColumnConfig, type VatDisplay } from '@/domain/template'
 import type { TemplateAction } from '@/domain/templateReducer'
@@ -28,10 +28,10 @@ import { GroupLabel, SectionShell } from '../SectionShell'
 import type { SectionProps } from './types'
 
 const VAT_DISPLAY_OPTIONS = [
-  { value: 'rate', label: 'Rate', hint: '21%' },
-  { value: 'code', label: 'Code', hint: 'A' },
-  { value: 'both', label: 'Code and rate', hint: 'A 21%' },
-] as const satisfies readonly { value: VatDisplay; label: string; hint: string }[]
+  { value: 'rate', label: 'Rate · 21%' },
+  { value: 'code', label: 'Code · A' },
+  { value: 'both', label: 'Both · A 21%' },
+] as const satisfies readonly { value: VatDisplay; label: string }[]
 
 /** Requirements 1 and 2: rename columns; add and hide columns, VAT amount included. */
 export function ColumnsSection({ template, dispatch, expanded, onExpandedChange }: SectionProps) {
@@ -104,7 +104,8 @@ export function ColumnsSection({ template, dispatch, expanded, onExpandedChange 
       {/* Codes come from References → VAT; totals always print the rate next to a code. */}
       <div className="flex flex-col gap-2">
         <GroupLabel>VAT display</GroupLabel>
-        <RadioGroup
+        <SegmentedControl
+          fullWidth
           aria-label="VAT display"
           value={template.vatDisplay}
           options={VAT_DISPLAY_OPTIONS}

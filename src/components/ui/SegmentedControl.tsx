@@ -11,23 +11,36 @@ interface SegmentedControlProps<T extends string> {
   options: readonly Option<T>[]
   onChange: (value: T) => void
   'aria-label': string
+  /** Stretch to the container, options share the width equally (tabs in a panel). */
+  fullWidth?: boolean
 }
 
 /** Segmented control with a thumb that slides to the selected option. */
-export function SegmentedControl<T extends string>({ value, options, onChange, ...aria }: SegmentedControlProps<T>) {
+export function SegmentedControl<T extends string>({ value, options, onChange, fullWidth, ...aria }: SegmentedControlProps<T>) {
   const refs = useRef(new Map<T, HTMLButtonElement>())
   const [thumb, setThumb] = useState<{ x: number; width: number } | null>(null)
 
+  const rootRef = useRef<HTMLDivElement>(null)
+
   useLayoutEffect(() => {
-    const el = refs.current.get(value)
-    if (el) setThumb({ x: el.offsetLeft, width: el.offsetWidth })
-  }, [value, options])
+    const measure = () => {
+      const el = refs.current.get(value)
+      if (el) setThumb({ x: el.offsetLeft, width: el.offsetWidth })
+    }
+    measure()
+    // A stretched control changes size with its container.
+    if (!fullWidth || !rootRef.current) return
+    const observer = new ResizeObserver(measure)
+    observer.observe(rootRef.current)
+    return () => observer.disconnect()
+  }, [value, options, fullWidth])
 
   return (
     <div
+      ref={rootRef}
       role="radiogroup"
       aria-label={aria['aria-label']}
-      className="relative inline-flex h-9 items-center rounded-[var(--radius-control)] bg-muted p-1"
+      className={cn('relative h-9 items-center rounded-[var(--radius-control)] bg-muted p-1', fullWidth ? 'flex w-full' : 'inline-flex')}
     >
       {thumb && (
         <span
@@ -49,6 +62,7 @@ export function SegmentedControl<T extends string>({ value, options, onChange, .
           onClick={() => onChange(option.value)}
           className={cn(
             'relative h-7 rounded-lg px-3 text-[13px] whitespace-nowrap text-muted-foreground transition-colors duration-150',
+            fullWidth && 'flex-1',
             option.value === value && 'font-medium text-foreground',
           )}
         >
