@@ -1,15 +1,51 @@
 import { forwardRef, type InputHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { cn } from '@/lib/cn'
+import { fitText, type WidthLimit } from '@/lib/textFit'
 
 const FIELD =
   'w-full border border-border bg-background px-3 text-foreground placeholder:text-muted-foreground ' +
-  'transition-colors hover:border-neutral-300 focus:border-primary focus:outline-none disabled:bg-muted'
+  'transition-colors duration-150 ease-snappy hover:border-neutral-300 focus:border-primary focus:outline-none disabled:bg-muted'
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input(
   { className, ...props },
   ref,
 ) {
   return <input ref={ref} className={cn(FIELD, 'h-9 rounded-[var(--radius-control)]', className)} {...props} />
+})
+
+export interface FitInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> {
+  value: string
+  onValueChange: (value: string) => void
+  /** Width the text gets on the printed sheet, when it is narrower than the field. */
+  printLimit?: WidthLimit
+}
+
+/**
+ * Text field that takes only as many characters as fit up to its right edge
+ * (and, with `printLimit`, as fit the caption's place on the printed sheet),
+ * so text never scrolls inside the field or runs over neighbours on paper.
+ */
+export const FitInput = forwardRef<HTMLInputElement, FitInputProps>(function FitInput(
+  { value, onValueChange, printLimit, ...props },
+  ref,
+) {
+  return (
+    <Input
+      ref={ref}
+      value={value}
+      {...props}
+      onChange={(e) => {
+        const el = e.currentTarget
+        const style = getComputedStyle(el)
+        const font = style.font || `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+        // 2px keeps the caret visible at the end.
+        const inner = el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 2
+        let next = inner > 0 ? fitText(el.value, { font, width: inner }) : el.value
+        if (printLimit) next = fitText(next, printLimit)
+        onValueChange(next)
+      }}
+    />
+  )
 })
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(

@@ -1,7 +1,7 @@
 import { forwardRef, type ButtonHTMLAttributes } from 'react'
 import { cn } from '@/lib/cn'
 
-type Variant = 'primary' | 'outline' | 'secondary' | 'ghost' | 'destructive'
+type Variant = 'primary' | 'outline' | 'secondary' | 'ghost' | 'destructive' | 'destructive-outline'
 type Size = 'md' | 'sm' | 'icon' | 'icon-sm'
 
 const VARIANT: Record<Variant, string> = {
@@ -10,6 +10,8 @@ const VARIANT: Record<Variant, string> = {
   secondary: 'bg-accent text-accent-foreground hover:bg-accent-strong',
   ghost: 'hover:bg-muted',
   destructive: 'text-destructive hover:bg-red-50',
+  /** Destructive actions in dialogs: red outline, as in the Figma designs. */
+  'destructive-outline': 'border border-destructive bg-background text-destructive hover:bg-red-50',
 }
 
 const SIZE: Record<Size, string> = {
@@ -33,7 +35,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       type={type}
       className={cn(
-        'inline-flex shrink-0 items-center justify-center font-medium whitespace-nowrap transition-colors',
+        'inline-flex shrink-0 items-center justify-center font-medium whitespace-nowrap select-none',
+        // Instant feedback on press: a slight scale with a strong ease-out.
+        'transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-snappy active:scale-[0.97]',
         'disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0',
         VARIANT[variant],
         SIZE[size],

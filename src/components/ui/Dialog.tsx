@@ -12,7 +12,7 @@ interface ConfirmDialogProps {
   onCancel: () => void
 }
 
-/** Confirmation built on the native <dialog>: focus trap and Esc come for free. */
+/** Confirmation built on the native <dialog>: focus trap and Esc come for free; motion is in index.css. */
 export function ConfirmDialog({
   open,
   title,
@@ -39,17 +39,14 @@ export function ConfirmDialog({
         e.preventDefault()
         onCancel()
       }}
-      className="m-auto w-[400px] rounded-2xl border border-border bg-background p-6 text-foreground shadow-xl backdrop:bg-black/20 backdrop:backdrop-blur-sm"
+      onClick={(e) => e.target === e.currentTarget && onCancel()}
+      className="dialog-pop m-auto w-[400px] rounded-2xl border border-border bg-background p-6 text-foreground shadow-xl"
     >
       <h2 className="text-lg font-medium">{title}</h2>
       <div className="mt-2 text-muted-foreground">{description}</div>
       <div className="mt-6 flex justify-end gap-2">
         <Button onClick={onCancel}>{cancelLabel}</Button>
-        <Button
-          variant="primary"
-          className={destructive ? 'bg-destructive hover:bg-red-700' : undefined}
-          onClick={onConfirm}
-        >
+        <Button variant={destructive ? 'destructive-outline' : 'primary'} onClick={onConfirm}>
           {confirmLabel}
         </Button>
       </div>
