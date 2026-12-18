@@ -72,7 +72,7 @@ export function TemplateSelect({ templates, value, onChange, onMakeDefault, onEd
         aria-expanded={open}
         aria-controls={listId}
         onClick={() => setOpen((v) => !v)}
-        className="flex h-9 w-[300px] items-center gap-2 rounded-[var(--radius-control)] border border-border bg-background px-3 text-left transition-[border-color,transform] duration-150 ease-snappy hover:border-neutral-300 active:scale-[0.99]"
+        className="flex h-9 w-[300px] items-center gap-2 rounded-[var(--radius-control)] border border-border bg-background px-3 text-left transition-[border-color,transform] duration-150 ease-snappy hover:border-muted-foreground/40 active:scale-[0.99]"
       >
         {selected?.isDefault && <Star className="size-4 shrink-0 fill-amber-400 text-amber-400" aria-label="Default" />}
         <span className="min-w-0 flex-1 truncate">{selected?.name ?? 'Choose a template'}</span>
@@ -82,7 +82,7 @@ export function TemplateSelect({ templates, value, onChange, onMakeDefault, onEd
       {presence.mounted && (
         <div
           data-state={presence.state}
-          className="pop absolute top-full right-0 z-30 mt-1 w-[400px] origin-top rounded-xl border border-border bg-background p-1 shadow-lg"
+          className="pop absolute top-full right-0 z-30 mt-1 w-[400px] origin-top rounded-xl border border-border bg-popover p-1 shadow-lg"
         >
           <ul id={listId} role="listbox" aria-label="Invoice templates" className="max-h-[320px] overflow-y-auto">
             {templates.map((t, i) => (
@@ -100,7 +100,7 @@ export function TemplateSelect({ templates, value, onChange, onMakeDefault, onEd
                 <Check className={cn('size-4 shrink-0 text-primary', t.id !== value && 'invisible')} />
                 <span className="min-w-0 flex-1 truncate">{t.name}</span>
                 {t.isDefault ? (
-                  <span className="flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-700">
+                  <span className="flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-700 dark:bg-amber-400/15 dark:text-amber-300">
                     <Star className="size-3 fill-amber-400 text-amber-400" />
                     Default
                   </span>

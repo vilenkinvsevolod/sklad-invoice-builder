@@ -9,9 +9,9 @@ const VARIANT: Record<Variant, string> = {
   outline: 'border border-border bg-background hover:bg-muted',
   secondary: 'bg-accent text-accent-foreground hover:bg-accent-strong',
   ghost: 'hover:bg-muted',
-  destructive: 'text-destructive hover:bg-red-50',
+  destructive: 'text-destructive hover:bg-destructive/10',
   /** Destructive actions in dialogs: red outline, as in the Figma designs. */
-  'destructive-outline': 'border border-destructive bg-background text-destructive hover:bg-red-50',
+  'destructive-outline': 'border border-destructive bg-background text-destructive hover:bg-destructive/10',
 }
 
 const SIZE: Record<Size, string> = {
