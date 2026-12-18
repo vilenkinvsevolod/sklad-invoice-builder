@@ -92,9 +92,11 @@ export function ColumnsSection({ template, dispatch, expanded, onExpandedChange 
         </DndContext>
       </div>
 
-      <div className="flex flex-col gap-2">
+      {/* Caption → control is 4px everywhere, as in Field (Figma forms); groups are 16px apart. */}
+      <div className="flex flex-col gap-1">
         <GroupLabel>Display</GroupLabel>
         <Checkbox
+          className="min-h-0"
           label="Show full product names"
           checked={template.fullProductNames}
           onCheckedChange={(value) => dispatch({ type: 'setFullProductNames', value })}
@@ -102,7 +104,7 @@ export function ColumnsSection({ template, dispatch, expanded, onExpandedChange 
       </div>
 
       {/* Codes come from References → VAT; totals always print the rate next to a code. */}
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-1">
         <GroupLabel>VAT display</GroupLabel>
         <SegmentedControl
           fullWidth
