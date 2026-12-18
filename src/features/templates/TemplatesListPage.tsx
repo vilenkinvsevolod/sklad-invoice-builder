@@ -5,7 +5,8 @@ import { ConfirmDialog } from '@/components/ui/Dialog'
 import { formatDate } from '@/domain/format'
 import { SAMPLE_INVOICES } from '@/domain/sampleInvoices'
 import type { InvoiceTemplate } from '@/domain/template'
-import { InvoiceDocument } from '../preview/InvoiceDocument'
+import { usePresence } from '@/lib/usePresence'
+import { InvoicePages } from '../preview/InvoiceDocument'
 
 interface TemplatesListPageProps {
   templates: InvoiceTemplate[]
@@ -33,22 +34,25 @@ export function TemplatesListPage({
 
   return (
     <div className="mx-auto flex max-w-[1400px] flex-col gap-6 px-10 py-8">
-      <header className="flex items-center justify-between gap-4">
+      <div className="flex items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl">Invoice templates</h1>
           <p className="mt-1 text-muted-foreground">
-            The default template is used when an invoice is printed from a sales document.
+            The default template opens first when an invoice is printed from a sales document.
           </p>
         </div>
         <Button variant="primary" onClick={onCreate}>
           <FilePlus2 />
           New template
         </Button>
-      </header>
+      </div>
 
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-6">
         {templates.map((template) => (
-          <li key={template.id} className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-background">
+          <li
+            key={template.id}
+            className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-background transition-[box-shadow,transform] duration-200 ease-snappy hover:-translate-y-0.5 hover:shadow-md"
+          >
             <button
               type="button"
               onClick={() => onOpen(template.id)}
@@ -56,11 +60,11 @@ export function TemplatesListPage({
               className="relative h-[260px] overflow-hidden bg-muted"
             >
               <div
-                className="pointer-events-none absolute top-5 left-1/2 origin-top text-left"
+                className="pointer-events-none absolute top-5 left-1/2 flex origin-top flex-col text-left transition-transform duration-300 ease-snappy"
                 style={{ transform: `translateX(-50%) scale(${THUMB_SCALE})`, width: 794 }}
                 aria-hidden
               >
-                <InvoiceDocument template={template} invoice={SAMPLE_INVOICES.short.invoice} />
+                <InvoicePages template={template} invoice={SAMPLE_INVOICES.short.invoice} maxPages={1} />
               </div>
             </button>
             <div className="flex items-start gap-2 border-t border-border p-4">
@@ -137,6 +141,7 @@ interface CardMenuProps {
 
 function CardMenu({ template, canDelete, onOpen, onDuplicate, onMakeDefault, onDelete }: CardMenuProps) {
   const [open, setOpen] = useState(false)
+  const presence = usePresence(open)
   const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -161,7 +166,7 @@ function CardMenu({ template, canDelete, onOpen, onDuplicate, onMakeDefault, onD
         setOpen(false)
         action()
       }}
-      className={`flex h-9 w-full items-center gap-2 rounded-lg px-3 text-left hover:bg-muted disabled:pointer-events-none disabled:opacity-50 ${options.destructive ? 'text-destructive' : ''}`}
+      className={`flex h-9 w-full items-center gap-2 rounded-lg px-3 text-left transition-colors duration-100 hover:bg-muted disabled:pointer-events-none disabled:opacity-50 ${options.destructive ? 'text-destructive' : ''}`}
     >
       <Icon className="size-4" />
       {label}
@@ -173,8 +178,12 @@ function CardMenu({ template, canDelete, onOpen, onDuplicate, onMakeDefault, onD
       <Button size="icon-sm" variant="ghost" aria-label={`Actions for ${template.name}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         <MoreHorizontal />
       </Button>
-      {open && (
-        <div role="menu" className="absolute right-0 bottom-9 z-20 w-52 rounded-xl border border-border bg-background p-1 shadow-lg">
+      {presence.mounted && (
+        <div
+          role="menu"
+          data-state={presence.state}
+          className="pop absolute right-0 bottom-9 z-20 w-52 origin-bottom-right rounded-xl border border-border bg-background p-1 shadow-lg"
+        >
           {item('Edit', Pencil, () => onOpen(template.id))}
           {item('Duplicate', Copy, () => onDuplicate(template.id))}
           {item('Make default', Star, () => onMakeDefault(template.id), { disabled: template.isDefault })}

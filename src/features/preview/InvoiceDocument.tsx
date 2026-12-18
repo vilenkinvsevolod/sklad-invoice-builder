@@ -1,183 +1,273 @@
 import { ImageIcon } from 'lucide-react'
-import type { ReactNode } from 'react'
-import { calcLine, calcTotals } from '@/domain/calc'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { calcLine, calcTotals, type InvoiceTotals } from '@/domain/calc'
 import { currencySymbol, formatDate, formatMoney, formatPercent, formatQuantity } from '@/domain/format'
 import type { Invoice, InvoiceLine } from '@/domain/invoice'
 import {
   COLUMN_META,
   columnLabel,
   totalLabel,
+  type ColumnConfig,
   type ColumnKey,
   type CounterpartyField,
   type InvoiceTemplate,
   type PaymentField,
 } from '@/domain/template'
 import { cn } from '@/lib/cn'
+import { SHEET } from './sheet'
+import { paginate, type Measurements, type Page, type PartKey } from './paginate'
 
 /** Parts of the sheet that map to editor sections (used for highlight and click-to-edit). */
 export type BlockId = 'logo' | 'contacts' | 'counterparty' | 'warehouse' | 'table' | 'totals' | 'note' | 'payment'
 
-export interface InvoiceDocumentProps {
+export interface InvoicePagesProps {
   template: InvoiceTemplate
   invoice: Invoice
   /** Editor only: the block of the section being edited is highlighted. */
   activeBlock?: BlockId | null
   /** Editor only: clicking a block opens its section in the settings panel. */
   onBlockClick?: (block: BlockId) => void
+  /** Thumbnails show the first page only. */
+  maxPages?: number
 }
 
 /**
- * The invoice print form, A4 (794 × 1123 px at 96 dpi).
- * Pure render of template + document: the same component prints and previews.
+ * The invoice print form split into A4 pages (794 × 1123 px at 96 dpi).
+ *
+ * The whole document is rendered once off-screen to measure every part, then laid out
+ * page by page: the table header repeats on each page, a row never splits, and totals,
+ * note and payment details move to the next page as a whole. Preview and print use the
+ * same pages, so what you see is what is printed.
  */
-export function InvoiceDocument({ template, invoice, activeBlock, onBlockClick }: InvoiceDocumentProps) {
+export function InvoicePages({ template, invoice, activeBlock, onBlockClick, maxPages }: InvoicePagesProps) {
+  const measureRef = useRef<HTMLDivElement>(null)
+  const [layout, setLayout] = useState<{ pages: Page[]; colWidths: number[] } | null>(null)
+  const [remeasure, setRemeasure] = useState(0)
+  const bump = useCallback(() => setRemeasure((n) => n + 1), [])
+
+  const ctx = buildContext(template, invoice)
+
+  useLayoutEffect(() => {
+    const root = measureRef.current
+    if (!root) return
+    const height = (part: PartKey) => (root.querySelector(`[data-part="${part}"]`) as HTMLElement | null)?.offsetHeight ?? 0
+    const thead = root.querySelector('thead') as HTMLElement | null
+    const rows = [...root.querySelectorAll<HTMLElement>('tbody tr')]
+    const measurements: Measurements = {
+      parts: {
+        header: height('header'),
+        meta: height('meta'),
+        title: height('title'),
+        totals: height('totals'),
+        note: height('note'),
+        payment: height('payment'),
+      },
+      tableGap: 16,
+      thead: thead?.offsetHeight ?? 0,
+      rows: rows.map((r) => r.offsetHeight),
+    }
+    const colWidths = [...root.querySelectorAll<HTMLElement>('thead th')].map((th) => th.getBoundingClientRect().width)
+    setLayout({ pages: paginate(measurements, SHEET.height - SHEET.paddingY * 2 - SHEET.footer), colWidths })
+  }, [template, invoice, remeasure])
+
+  // Web fonts change text metrics once they load.
+  useEffect(() => {
+    let alive = true
+    document.fonts?.ready.then(() => alive && bump())
+    return () => {
+      alive = false
+    }
+  }, [bump])
+
+  const pages = layout?.pages ?? []
+  const shown = maxPages ? pages.slice(0, maxPages) : pages
+
+  return (
+    <>
+      {/* Off-screen copy used only for measuring. */}
+      <div ref={measureRef} aria-hidden className="invoice-measure pointer-events-none invisible absolute top-0 left-0 -z-10">
+        <SheetFrame>
+          <FullDocument ctx={ctx} onImageLoad={bump} />
+        </SheetFrame>
+      </div>
+
+      {shown.map((page, i) => (
+        <SheetFrame key={i} fixedHeight footer={pages.length > 1 ? `Page ${i + 1} of ${pages.length}` : undefined}>
+          {page.map((item) =>
+            item.type === 'rows' ? (
+              <Block key={`rows-${item.from}`} id="table" active={activeBlock === 'table'} onClick={onBlockClick} className={cn('-mx-1 px-1', item.gap && 'mt-4')}>
+                <ItemsTable ctx={ctx} from={item.from} to={item.to} colWidths={layout?.colWidths} />
+              </Block>
+            ) : (
+              <Part key={item.key} part={item.key} ctx={ctx} activeBlock={activeBlock} onBlockClick={onBlockClick} />
+            ),
+          )}
+        </SheetFrame>
+      ))}
+    </>
+  )
+}
+
+/* ---------- Document model ---------- */
+
+interface DocContext {
+  template: InvoiceTemplate
+  invoice: Invoice
+  totals: InvoiceTotals
+  columns: ColumnConfig[]
+  showDiscount: boolean
+  subtotal: number
+}
+
+function buildContext(template: InvoiceTemplate, invoice: Invoice): DocContext {
   const totals = calcTotals(invoice)
-  const columns = template.columns.filter((c) => c.visible)
-  const symbol = currencySymbol(invoice.currency)
   // Without a discount row the subtotal is shown after discounts, so the rows still add up.
   const showDiscount = template.totals.some((t) => t.key === 'discount' && t.visible) && totals.discount > 0
-  const subtotal = showDiscount ? totals.subtotal : totals.subtotal - totals.discount
+  return {
+    template,
+    invoice,
+    totals,
+    columns: template.columns.filter((c) => c.visible),
+    showDiscount,
+    subtotal: showDiscount ? totals.subtotal : totals.subtotal - totals.discount,
+  }
+}
 
+/* ---------- Sheet ---------- */
+
+function SheetFrame({ children, fixedHeight, footer }: { children: ReactNode; fixedHeight?: boolean; footer?: string }) {
+  return (
+    <article
+      className={cn(
+        'invoice-sheet relative flex flex-col bg-white text-[13px] leading-5 text-neutral-950',
+        fixedHeight && 'overflow-hidden shadow-sm',
+      )}
+      style={{
+        width: SHEET.width,
+        height: fixedHeight ? SHEET.height : undefined,
+        padding: `${SHEET.paddingY}px ${SHEET.paddingX}px`,
+      }}
+    >
+      {children}
+      {footer && (
+        <footer className="absolute right-12 bottom-8 text-[11px] text-neutral-400" style={{ height: SHEET.footer - 12 }}>
+          {footer}
+        </footer>
+      )}
+    </article>
+  )
+}
+
+function FullDocument({ ctx, onImageLoad }: { ctx: DocContext; onImageLoad: () => void }) {
+  return (
+    <>
+      <Part part="header" ctx={ctx} onImageLoad={onImageLoad} />
+      <Part part="meta" ctx={ctx} />
+      <Part part="title" ctx={ctx} />
+      <div className="mt-4">
+        <ItemsTable ctx={ctx} from={0} to={ctx.invoice.lines.length} />
+      </div>
+      <Part part="totals" ctx={ctx} />
+      <Part part="note" ctx={ctx} />
+      <Part part="payment" ctx={ctx} />
+    </>
+  )
+}
+
+interface PartProps {
+  part: PartKey
+  ctx: DocContext
+  activeBlock?: BlockId | null
+  onBlockClick?: (block: BlockId) => void
+  onImageLoad?: () => void
+}
+
+/** One unbreakable piece of the sheet. Spacing is padding, so measured height includes it. */
+function Part({ part, ctx, activeBlock, onBlockClick, onImageLoad }: PartProps) {
+  const { template, invoice } = ctx
   const block = (id: BlockId, children: ReactNode, className?: string) => (
     <Block id={id} active={activeBlock === id} onClick={onBlockClick} className={className}>
       {children}
     </Block>
   )
 
-  return (
-    <article className="invoice-sheet flex min-h-[1123px] w-[794px] flex-col bg-white px-12 py-12 text-[13px] leading-5 text-neutral-950 shadow-sm">
-      {/* Header: logo + seller name, contacts */}
-      <header className="flex items-start justify-between gap-8 border-b border-neutral-200 pb-6">
-        <div className="flex min-w-0 items-center gap-4">
-          {template.logo.visible && block('logo', <Logo src={template.logo.src} />, '-m-1 p-1')}
-          <h1 className="text-2xl leading-8 font-normal">{invoice.seller.name}</h1>
-        </div>
-        {template.contacts.visible &&
-          block(
-            'contacts',
-            <SellerContacts template={template} invoice={invoice} />,
-            '-m-1 p-1 text-right text-neutral-500',
-          )}
-      </header>
+  switch (part) {
+    case 'header':
+      return (
+        <header data-part="header" className="flex items-start justify-between gap-8 border-b border-neutral-200 pb-6">
+          <div className="flex min-w-0 items-center gap-4">
+            {template.logo.visible && block('logo', <Logo src={template.logo.src} onLoad={onImageLoad} />, '-m-1 p-1')}
+            <h1 className="text-2xl leading-8 font-normal">{invoice.seller.name}</h1>
+          </div>
+          {template.contacts.visible &&
+            block('contacts', <SellerContacts ctx={ctx} />, '-m-1 p-1 text-right text-neutral-500')}
+        </header>
+      )
 
-      {/* Customer + document meta */}
-      <section className="mt-8 flex items-start justify-between gap-10">
-        <div className="min-w-0 flex-1">
-          {template.counterparty.visible &&
-            block('counterparty', <Counterparty template={template} invoice={invoice} />, '-m-1 p-1')}
-        </div>
-        <dl className="grid w-[240px] shrink-0 grid-cols-[auto_1fr] gap-x-6 gap-y-1">
-          <dt className="text-neutral-500">Invoice</dt>
-          <dd className="text-right font-medium">{invoice.number}</dd>
-          <dt className="text-neutral-500">Invoice date</dt>
-          <dd className="text-right font-medium">{formatDate(invoice.date)}</dd>
-          <dt className="text-neutral-500">Due date</dt>
-          <dd className="text-right font-medium">{formatDate(invoice.dueDate)}</dd>
-          {template.warehouse.visible &&
-            block(
-              'warehouse',
-              <>
-                <dt className="text-neutral-500">{template.warehouse.label || 'Warehouse'}</dt>
-                <dd className="text-right font-medium">
-                  {invoice.warehouse.name}
-                  {template.warehouse.showAddress && (
-                    <span className="block font-normal text-neutral-500">{invoice.warehouse.address}</span>
-                  )}
-                </dd>
-              </>,
-              'col-span-2 -mx-1 grid grid-cols-subgrid px-1',
-            )}
-        </dl>
-      </section>
-
-      <h2 className="mt-8 text-2xl leading-8 font-normal">{template.title || 'Invoice'}</h2>
-
-      {/* Items */}
-      {block(
-        'table',
-        <table className="w-full border-collapse">
-          <thead>
-            <tr className="bg-neutral-100 text-xs text-neutral-500">
-              {columns.map((c) => (
-                <th
-                  key={c.key}
-                  scope="col"
-                  className={cn(
-                    'px-2 py-2.5 font-normal',
-                    COLUMN_META[c.key].align === 'right' ? 'text-right' : 'text-left',
-                  )}
-                >
-                  {columnLabel(c)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {invoice.lines.map((line, i) => (
-              <tr key={line.id} className="border-b border-neutral-200 text-xs">
-                {columns.map((c) => (
-                  <td
-                    key={c.key}
-                    className={cn(
-                      'px-2 py-2.5 align-top',
-                      COLUMN_META[c.key].align === 'right' && 'text-right whitespace-nowrap',
+    case 'meta':
+      return (
+        <section data-part="meta" className="flex items-start justify-between gap-10 pt-8">
+          <div className="min-w-0 flex-1">
+            {template.counterparty.visible && block('counterparty', <Counterparty ctx={ctx} />, '-m-1 p-1')}
+          </div>
+          <dl className="grid w-[240px] shrink-0 grid-cols-[auto_1fr] gap-x-6 gap-y-1">
+            <dt className="text-neutral-500">Invoice</dt>
+            <dd className="text-right font-medium">{invoice.number}</dd>
+            <dt className="text-neutral-500">Invoice date</dt>
+            <dd className="text-right font-medium">{formatDate(invoice.date)}</dd>
+            <dt className="text-neutral-500">Due date</dt>
+            <dd className="text-right font-medium">{formatDate(invoice.dueDate)}</dd>
+            {template.warehouse.visible &&
+              block(
+                'warehouse',
+                <>
+                  <dt className="text-neutral-500 [overflow-wrap:anywhere]">{template.warehouse.label || 'Warehouse'}</dt>
+                  <dd className="text-right font-medium">
+                    {invoice.warehouse.name}
+                    {template.warehouse.showAddress && (
+                      <span className="block font-normal text-neutral-500">{invoice.warehouse.address}</span>
                     )}
-                  >
-                    {cellValue(c.key, line, i, invoice.pricesIncludeVat)}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>,
-        'mt-4 -mx-1 px-1',
-      )}
+                  </dd>
+                </>,
+                'col-span-2 -mx-1 grid grid-cols-subgrid px-1',
+              )}
+          </dl>
+        </section>
+      )
 
-      {/* Totals — the grand total is always printed */}
-      {block(
-        'totals',
-        <dl className="ml-auto w-[320px]">
-          {template.totals.map((t) => {
-            if (!t.visible) return null
-            const label = totalLabel(t)
-            switch (t.key) {
-              case 'subtotal':
-                return <TotalRow key={t.key} label={`${label}, ${invoice.currency}`} value={formatMoney(subtotal)} />
-              case 'discount':
-                return showDiscount ? <TotalRow key={t.key} label={label} value={formatMoney(-totals.discount)} /> : null
-              case 'vat':
-                return totals.vat.map((v) => (
-                  <TotalRow
-                    key={`vat-${v.rate}`}
-                    label={`${label} ${formatPercent(v.rate)}${invoice.pricesIncludeVat ? ' (incl.)' : ''}`}
-                    value={formatMoney(v.amount)}
-                  />
-                ))
-              case 'shipping':
-                return <TotalRow key={t.key} label={label} value={formatMoney(totals.shipping)} />
-              case 'insurance':
-                return <TotalRow key={t.key} label={label} value={formatMoney(totals.insurance)} />
-              case 'grandTotal':
-                return (
-                  <div key={t.key} className="mt-2 flex justify-between gap-4 border-t border-neutral-950 px-2 pt-3 text-sm font-medium uppercase">
-                    <dt>{`${label} ${symbol}`}</dt>
-                    <dd>{formatMoney(totals.grandTotal)}</dd>
-                  </div>
-                )
-            }
-          })}
-        </dl>,
-        'mt-8 -mx-1 px-1 py-1',
-      )}
+    case 'title':
+      return (
+        <div data-part="title" className="pt-8">
+          <h2 className="text-2xl leading-8 font-normal [overflow-wrap:anywhere]">{template.title || 'Invoice'}</h2>
+        </div>
+      )
 
-      {template.note.visible && template.note.text.trim() && block('note', <p className="font-medium">{template.note.text}</p>, '-mx-1 mt-10 -mb-1 p-1')}
+    case 'totals':
+      return (
+        <div data-part="totals" className="pt-8">
+          {block('totals', <Totals ctx={ctx} />, '-mx-1 px-1 py-1')}
+        </div>
+      )
 
-      {template.payment.visible && block('payment', <Payment template={template} invoice={invoice} />, '-mx-1 mt-6 -mb-1 p-1')}
-    </article>
-  )
+    case 'note':
+      if (!template.note.visible || !template.note.text.trim()) return null
+      return (
+        <div data-part="note" className="pt-10">
+          {block('note', <p className="font-medium [overflow-wrap:anywhere]">{template.note.text}</p>, '-m-1 p-1')}
+        </div>
+      )
+
+    case 'payment':
+      if (!template.payment.visible) return null
+      return (
+        <div data-part="payment" className="pt-6">
+          {block('payment', <Payment ctx={ctx} />, '-m-1 p-1')}
+        </div>
+      )
+  }
 }
 
-/* ---------- Parts ---------- */
+/* ---------- Blocks ---------- */
 
 interface BlockProps {
   id: BlockId
@@ -194,8 +284,8 @@ function Block({ id, active, onClick, className, children }: BlockProps) {
       data-block={id}
       onClick={interactive ? () => onClick?.(id) : undefined}
       className={cn(
-        'rounded-lg transition-colors',
-        interactive && 'cursor-pointer hover:bg-sky-50/60',
+        'rounded-lg transition-colors duration-200 ease-snappy',
+        interactive && 'cursor-pointer hover:bg-sky-50/70',
         active && 'bg-accent-strong/60 hover:bg-accent-strong/60',
         className,
       )}
@@ -205,8 +295,8 @@ function Block({ id, active, onClick, className, children }: BlockProps) {
   )
 }
 
-function Logo({ src }: { src: string | null }) {
-  if (src) return <img src={src} alt="Company logo" className="max-h-14 max-w-[180px] object-contain" />
+function Logo({ src, onLoad }: { src: string | null; onLoad?: () => void }) {
+  if (src) return <img src={src} alt="Company logo" onLoad={onLoad} className="max-h-14 max-w-[180px] object-contain" />
   // Empty slot: visible while editing, never printed.
   return (
     <div className="no-print flex size-14 items-center justify-center rounded-lg bg-neutral-100 text-neutral-500" title="No logo uploaded">
@@ -215,9 +305,9 @@ function Logo({ src }: { src: string | null }) {
   )
 }
 
-function SellerContacts({ template, invoice }: { template: InvoiceTemplate; invoice: Invoice }) {
-  const { fields } = template.contacts
-  const s = invoice.seller
+function SellerContacts({ ctx }: { ctx: DocContext }) {
+  const { fields } = ctx.template.contacts
+  const s = ctx.invoice.seller
   const rows = [
     fields.address && s.address,
     fields.email && s.email,
@@ -239,16 +329,17 @@ const COUNTERPARTY_PREFIX: Partial<Record<CounterpartyField, string>> = {
   regNumber: 'Reg. №: ',
 }
 
-function Counterparty({ template, invoice }: { template: InvoiceTemplate; invoice: Invoice }) {
-  const c = invoice.customer
+function Counterparty({ ctx }: { ctx: DocContext }) {
+  const c = ctx.invoice.customer
+  const { counterparty } = ctx.template
   const order: CounterpartyField[] = ['address', 'taxId', 'regNumber', 'email', 'phone']
   return (
     <div className="max-w-[400px]">
-      <p className="text-xs text-neutral-500">{template.counterparty.label || 'Customer'}</p>
+      <p className="text-xs text-neutral-500 [overflow-wrap:anywhere]">{counterparty.label || 'Customer'}</p>
       <p className="mt-1 font-medium">{c.name}</p>
       {order.map((field) => {
         const value = c[field]
-        if (!template.counterparty.fields[field] || !value) return null
+        if (!counterparty.fields[field] || !value) return null
         return (
           <p key={field} className="text-neutral-500">
             {COUNTERPARTY_PREFIX[field] ?? ''}
@@ -260,31 +351,113 @@ function Counterparty({ template, invoice }: { template: InvoiceTemplate; invoic
   )
 }
 
-function Payment({ template, invoice }: { template: InvoiceTemplate; invoice: Invoice }) {
-  const order: PaymentField[] = ['bankName', 'bankAddress', 'recipient', 'iban', 'swift']
-  const rows = order.filter((f) => template.payment.fields[f].visible)
+function ItemsTable({ ctx, from, to, colWidths }: { ctx: DocContext; from: number; to: number; colWidths?: number[] }) {
+  const { columns, invoice } = ctx
+  // Pages share the column widths measured on the full table, so columns line up across pages.
+  const fixed = Boolean(colWidths && colWidths.length === columns.length)
   return (
-    <div>
-      <p>{template.payment.title}</p>
-      {rows.length > 0 && (
-        <dl className="mt-1 grid grid-cols-[160px_1fr] gap-x-4 gap-y-0.5">
-          {rows.map((field) => (
-            <div key={field} className="contents">
-              <dt className="text-neutral-500">{template.payment.fields[field].label}:</dt>
-              <dd>{invoice.bank[field]}</dd>
-            </div>
+    <table className={cn('w-full border-collapse', fixed && 'table-fixed')}>
+      {fixed && (
+        <colgroup>
+          {colWidths!.map((w, i) => (
+            <col key={i} style={{ width: w }} />
           ))}
-        </dl>
+        </colgroup>
       )}
-    </div>
+      <thead>
+        <tr className="bg-neutral-100 text-xs text-neutral-500">
+          {columns.map((c) => (
+            <th
+              key={c.key}
+              scope="col"
+              className={cn('px-2 py-2.5 font-normal [overflow-wrap:anywhere]', COLUMN_META[c.key].align === 'right' ? 'text-right' : 'text-left')}
+            >
+              {columnLabel(c)}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {invoice.lines.slice(from, to).map((line, i) => (
+          <tr key={line.id} className="border-b border-neutral-200 text-xs">
+            {columns.map((c) => (
+              <td
+                key={c.key}
+                className={cn('px-2 py-2.5 align-top', COLUMN_META[c.key].align === 'right' && 'text-right whitespace-nowrap')}
+              >
+                {cellValue(c.key, line, from + i, invoice.pricesIncludeVat)}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+function Totals({ ctx }: { ctx: DocContext }) {
+  const { template, invoice, totals, showDiscount, subtotal } = ctx
+  return (
+    <dl className="ml-auto w-[320px]">
+      {template.totals.map((t) => {
+        if (!t.visible) return null
+        const label = totalLabel(t)
+        switch (t.key) {
+          case 'subtotal':
+            return <TotalRow key={t.key} label={`${label}, ${invoice.currency}`} value={formatMoney(subtotal)} />
+          case 'discount':
+            return showDiscount ? <TotalRow key={t.key} label={label} value={formatMoney(-totals.discount)} /> : null
+          case 'vat':
+            return totals.vat.map((v) => (
+              <TotalRow
+                key={`vat-${v.rate}`}
+                label={`${label} ${formatPercent(v.rate)}${invoice.pricesIncludeVat ? ' (incl.)' : ''}`}
+                value={formatMoney(v.amount)}
+              />
+            ))
+          case 'shipping':
+            return <TotalRow key={t.key} label={label} value={formatMoney(totals.shipping)} />
+          case 'insurance':
+            return <TotalRow key={t.key} label={label} value={formatMoney(totals.insurance)} />
+          case 'grandTotal':
+            return (
+              <div key={t.key} className="mt-2 flex justify-between gap-4 border-t border-neutral-950 px-2 pt-3 text-sm font-medium uppercase">
+                <dt className="[overflow-wrap:anywhere]">{`${label} ${currencySymbol(invoice.currency)}`}</dt>
+                <dd className="whitespace-nowrap">{formatMoney(totals.grandTotal)}</dd>
+              </div>
+            )
+        }
+      })}
+    </dl>
   )
 }
 
 function TotalRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between gap-4 px-2 py-1.5">
-      <dt className="text-neutral-500">{label}</dt>
-      <dd>{value}</dd>
+      <dt className="min-w-0 text-neutral-500 [overflow-wrap:anywhere]">{label}</dt>
+      <dd className="whitespace-nowrap">{value}</dd>
+    </div>
+  )
+}
+
+function Payment({ ctx }: { ctx: DocContext }) {
+  const { payment } = ctx.template
+  const order: PaymentField[] = ['bankName', 'bankAddress', 'recipient', 'iban', 'swift']
+  const rows = order.filter((f) => payment.fields[f].visible)
+  return (
+    <div>
+      <p className="[overflow-wrap:anywhere]">{payment.title}</p>
+      {rows.length > 0 && (
+        <dl className="mt-1 grid grid-cols-[160px_1fr] gap-x-4 gap-y-0.5">
+          {rows.map((field) => (
+            <div key={field} className="contents">
+              <dt className="min-w-0 text-neutral-500 [overflow-wrap:anywhere]">{payment.fields[field].label}:</dt>
+              <dd>{ctx.invoice.bank[field]}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
     </div>
   )
 }

@@ -1,6 +1,6 @@
 import { Contact, CreditCard, StickyNote, UserRound, Warehouse } from 'lucide-react'
 import { Checkbox } from '@/components/ui/Checkbox'
-import { Field, Input, Textarea } from '@/components/ui/Input'
+import { Field, FitInput, Textarea } from '@/components/ui/Input'
 import {
   CONTACT_FIELD_LABEL,
   COUNTERPARTY_FIELD_LABEL,
@@ -9,6 +9,7 @@ import {
   type CounterpartyField,
   type PaymentField,
 } from '@/domain/template'
+import { PRINT_LIMITS } from '../../preview/sheet'
 import { GroupLabel, SectionShell } from '../SectionShell'
 import type { SectionProps } from './types'
 
@@ -58,7 +59,13 @@ export function CounterpartySection({ template, dispatch, expanded, onExpandedCh
       onVisibleChange={(v) => dispatch({ type: 'toggleBlock', block: 'counterparty', visible: v })}
     >
       <Field label="Block caption" htmlFor="cp-label">
-        <Input id="cp-label" value={label} placeholder="Customer" onChange={(e) => dispatch({ type: 'setCounterpartyLabel', label: e.target.value })} />
+        <FitInput
+          id="cp-label"
+          value={label}
+          placeholder="Customer"
+          printLimit={PRINT_LIMITS.counterpartyLabel}
+          onValueChange={(v) => dispatch({ type: 'setCounterpartyLabel', label: v })}
+        />
       </Field>
       <div className="flex flex-col gap-1">
         <GroupLabel>The name is always shown. Empty fields are skipped automatically.</GroupLabel>
@@ -91,7 +98,13 @@ export function WarehouseSection({ template, dispatch, expanded, onExpandedChang
       onVisibleChange={(v) => dispatch({ type: 'toggleBlock', block: 'warehouse', visible: v })}
     >
       <Field label="Caption" htmlFor="wh-label">
-        <Input id="wh-label" value={label} placeholder="Warehouse" onChange={(e) => dispatch({ type: 'setWarehouseLabel', label: e.target.value })} />
+        <FitInput
+          id="wh-label"
+          value={label}
+          placeholder="Warehouse"
+          printLimit={PRINT_LIMITS.warehouseLabel}
+          onValueChange={(v) => dispatch({ type: 'setWarehouseLabel', label: v })}
+        />
       </Field>
       <Checkbox label="Show warehouse address" checked={showAddress} onCheckedChange={(v) => dispatch({ type: 'toggleWarehouseAddress', visible: v })} />
     </SectionShell>
@@ -113,7 +126,13 @@ export function PaymentSection({ template, dispatch, expanded, onExpandedChange 
       onVisibleChange={(v) => dispatch({ type: 'toggleBlock', block: 'payment', visible: v })}
     >
       <Field label="Block title" htmlFor="pay-title">
-        <Input id="pay-title" value={title} placeholder="Payment instructions" onChange={(e) => dispatch({ type: 'setPaymentTitle', title: e.target.value })} />
+        <FitInput
+          id="pay-title"
+          value={title}
+          placeholder="Payment instructions"
+          printLimit={PRINT_LIMITS.paymentTitle}
+          onValueChange={(v) => dispatch({ type: 'setPaymentTitle', title: v })}
+        />
       </Field>
       <div className="flex flex-col gap-1">
         <GroupLabel>Fields and their captions on the invoice</GroupLabel>
@@ -126,12 +145,13 @@ export function PaymentSection({ template, dispatch, expanded, onExpandedChange 
                 checked={fields[field].visible}
                 onCheckedChange={(v) => dispatch({ type: 'togglePaymentField', field, visible: v })}
               />
-              <Input
+              <FitInput
                 aria-label={`Caption of ${PAYMENT_FIELD_DEFAULT_LABEL[field]}`}
                 value={fields[field].label}
                 placeholder={PAYMENT_FIELD_DEFAULT_LABEL[field]}
                 disabled={!fields[field].visible}
-                onChange={(e) => dispatch({ type: 'setPaymentFieldLabel', field, label: e.target.value })}
+                printLimit={PRINT_LIMITS.paymentLabel}
+                onValueChange={(v) => dispatch({ type: 'setPaymentFieldLabel', field, label: v })}
                 className="h-8 rounded-lg"
               />
             </li>
