@@ -375,7 +375,13 @@ function ItemsTable({ ctx, from, to, colWidths }: { ctx: DocContext; from: numbe
             <th
               key={c.key}
               scope="col"
-              className={cn(cellX, 'py-2.5 align-bottom font-normal', COLUMN_META[c.key].align === 'right' ? 'text-right' : 'text-left')}
+              className={cn(
+                cellX,
+                'py-2.5 align-bottom font-normal',
+                // Headers stay on one line; with most columns on they may wrap between words.
+                !dense && 'whitespace-nowrap',
+                COLUMN_META[c.key].align === 'right' ? 'text-right' : 'text-left',
+              )}
             >
               {columnLabel(c)}
             </th>
@@ -394,8 +400,10 @@ function ItemsTable({ ctx, from, to, colWidths }: { ctx: DocContext; from: numbe
                   COLUMN_META[c.key].align === 'right' && 'text-right whitespace-nowrap',
                   // Identifiers never break across lines.
                   NO_WRAP.has(c.key) && 'whitespace-nowrap',
-                  // One line by default: the name column takes the free width and is cut with "…".
-                  c.key === 'title' && !ctx.template.fullProductNames && 'w-full max-w-0 truncate',
+                  // One line by default, cut with "…"; "Show full product names" lets it wrap.
+                  // The name column always takes the free width, so the table keeps its layout when the setting changes.
+                  c.key === 'title' && 'w-full',
+                  c.key === 'title' && !ctx.template.fullProductNames && 'max-w-0 truncate',
                 )}
                 title={c.key === 'title' && !ctx.template.fullProductNames ? line.title : undefined}
               >
@@ -425,7 +433,7 @@ function Totals({ ctx }: { ctx: DocContext }) {
             return totals.vat.map((v) => (
               <TotalRow
                 key={`vat-${v.rate}`}
-                label={`${label} ${vatMark(v.rate, ctx)}${invoice.pricesIncludeVat ? ' (incl.)' : ''}`}
+                label={`${label} ${vatTotalMark(v.rate, ctx)}${invoice.pricesIncludeVat ? ' (incl.)' : ''}`}
                 value={formatMoney(v.amount)}
               />
             ))
@@ -476,10 +484,19 @@ function Payment({ ctx }: { ctx: DocContext }) {
   )
 }
 
-/** VAT as the template shows it: the rate ("21%") or the rate's code from the VAT reference ("A"). */
+/** VAT in the table as the template shows it: "21%", "A" or "A 21%". Without a code the rate is printed. */
 function vatMark(rate: number, ctx: DocContext): string {
   const code = ctx.invoice.vatCodes[rate]
-  return ctx.template.vatDisplay === 'code' && code ? code : formatPercent(rate)
+  const percent = formatPercent(rate)
+  if (!code || ctx.template.vatDisplay === 'rate') return percent
+  return ctx.template.vatDisplay === 'code' ? code : `${code} ${percent}`
+}
+
+/** Totals decode the letters: "VAT A 21%" whenever codes are printed in the table. */
+function vatTotalMark(rate: number, ctx: DocContext): string {
+  const code = ctx.invoice.vatCodes[rate]
+  const percent = formatPercent(rate)
+  return code && ctx.template.vatDisplay !== 'rate' ? `${code} ${percent}` : percent
 }
 
 function cellValue(key: ColumnKey, line: InvoiceLine, index: number, ctx: DocContext): ReactNode {
