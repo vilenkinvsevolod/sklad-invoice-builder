@@ -4,7 +4,7 @@ import { FitInput } from '@/components/ui/Input'
 import { TOTAL_META, type TotalKey } from '@/domain/template'
 import type { WidthLimit } from '@/lib/textFit'
 import { PRINT_LIMITS } from '../../preview/sheet'
-import { GroupLabel, SectionShell } from '../SectionShell'
+import { SectionShell } from '../SectionShell'
 import type { SectionProps } from './types'
 
 /** Room each caption gets in the 320px totals block, with what is printed after it. */
@@ -28,10 +28,6 @@ export function TotalsSection({ template, dispatch, expanded, onExpandedChange }
       expanded={expanded}
       onExpandedChange={onExpandedChange}
     >
-      <GroupLabel>
-        Rows under the table and their captions. VAT is printed per rate; the discount row appears only when the
-        document has discounts. A hidden row is still counted in the total.
-      </GroupLabel>
       <ul className="flex flex-col gap-1">
         {template.totals.map((total) => {
           const meta = TOTAL_META[total.key]

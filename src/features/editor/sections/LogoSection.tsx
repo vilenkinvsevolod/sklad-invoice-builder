@@ -54,7 +54,6 @@ export function LogoSection({ template, dispatch, expanded, onExpandedChange }: 
               Remove
             </Button>
           </div>
-          <p className="text-xs text-muted-foreground">PNG, JPG, SVG or WEBP, horizontal, up to 1 MB</p>
         </div>
       ) : (
         <button

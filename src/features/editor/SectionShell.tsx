@@ -77,5 +77,5 @@ export function SectionShell({
 
 /** Small grey caption that groups controls inside a section. */
 export function GroupLabel({ children }: { children: ReactNode }) {
-  return <p className="text-xs text-muted-foreground">{children}</p>
+  return <p className="text-[13px] text-muted-foreground">{children}</p>
 }
