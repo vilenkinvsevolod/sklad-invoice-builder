@@ -59,6 +59,11 @@ export interface Invoice {
   warehouse: Warehouse
   bank: BankDetails
   lines: InvoiceLine[]
+  /**
+   * Codes of VAT rates from the organization's VAT reference, by rate,
+   * e.g. Austria marks rates with letters: { 20: 'A', 10: 'B', 13: 'C', 0: 'D' }.
+   */
+  vatCodes: Record<number, string>
   shipping: number
   insurance: number
 }

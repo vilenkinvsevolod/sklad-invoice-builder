@@ -44,7 +44,8 @@ export default function App() {
           key={template.id}
           saved={template}
           isNew={false}
-          onBack={() => navigate({ name: 'templates' })}
+          backLabel={route.from === 'documents' ? 'Sales invoices' : 'Invoice templates'}
+          onBack={() => navigate({ name: route.from === 'documents' ? 'documents' : 'templates' })}
           onSave={save}
         />
       )
@@ -74,6 +75,10 @@ export default function App() {
         templates={templates}
         onClose={closePrint}
         onMakeDefault={makeDefault}
+        onEditTemplate={(id) => {
+          setPrinting(null)
+          navigate({ name: 'editor', templateId: id, from: 'documents' })
+        }}
         onManageTemplates={() => {
           setPrinting(null)
           navigate({ name: 'templates' })

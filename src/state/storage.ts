@@ -1,4 +1,4 @@
-import { TEMPLATE_VERSION, createDefaultTemplate, type InvoiceTemplate } from '@/domain/template'
+import { TEMPLATE_VERSION, createDefaultTemplate, createFullTemplate, type InvoiceTemplate } from '@/domain/template'
 import { normalizeColumns } from '@/domain/templateReducer'
 
 /**
@@ -7,6 +7,8 @@ import { normalizeColumns } from '@/domain/templateReducer'
  */
 
 const STORAGE_KEY = 'sklad.invoice-templates'
+/** Fixed id, so the template is added once to data saved by older versions. */
+const FULL_TEMPLATE_ID = 'seed-full-of-fields'
 
 export interface StoredState {
   templates: InvoiceTemplate[]
@@ -21,6 +23,7 @@ export function createSeedTemplates(): InvoiceTemplate[] {
       payment: { ...createDefaultTemplate().payment, visible: false },
       warehouse: { visible: true, label: 'Shipped from', showAddress: false },
     }),
+    createFullTemplate({ id: FULL_TEMPLATE_ID }),
   ]
 }
 
@@ -30,11 +33,21 @@ function isTemplate(value: unknown): value is InvoiceTemplate {
   return typeof t.id === 'string' && typeof t.name === 'string' && Array.isArray(t.columns) && Array.isArray(t.totals)
 }
 
-/** Upgrades templates saved by older versions of the prototype. */
+/**
+ * Upgrades a template saved by an older version of the prototype.
+ * v1 → v2: product names on one line and VAT as a rate — the behaviour v1 had.
+ * Any missing field falls back to the default, so partial data never crashes the form.
+ */
 function migrate(template: InvoiceTemplate): InvoiceTemplate {
-  // v1 is the first version: fill gaps with defaults so partial data never crashes the form.
   const defaults = createDefaultTemplate()
   return normalizeColumns({ ...defaults, ...template, version: TEMPLATE_VERSION })
+}
+
+/** Data saved before v2 gets the "Full of fields invoice" template that came with v2. */
+function addNewSeeds(stored: unknown[], templates: InvoiceTemplate[]): InvoiceTemplate[] {
+  const fromV1 = stored.some((t) => ((t as Partial<InvoiceTemplate>).version ?? 1) < 2)
+  if (!fromV1 || templates.some((t) => t.id === FULL_TEMPLATE_ID)) return templates
+  return [...templates, createFullTemplate({ id: FULL_TEMPLATE_ID })]
 }
 
 export function loadState(): StoredState {
@@ -43,7 +56,8 @@ export function loadState(): StoredState {
     if (!raw) return { templates: createSeedTemplates() }
     const parsed: unknown = JSON.parse(raw)
     const list = (parsed as Partial<StoredState>)?.templates
-    const templates = Array.isArray(list) ? list.filter(isTemplate).map(migrate) : []
+    const stored = Array.isArray(list) ? list.filter(isTemplate) : []
+    const templates = addNewSeeds(stored, stored.map(migrate))
     return { templates: templates.length ? templates : createSeedTemplates() }
   } catch {
     // Storage can be unavailable (private mode) or hold broken JSON — start clean.

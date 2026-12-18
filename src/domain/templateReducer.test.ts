@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createDefaultTemplate } from './template'
+import { createDefaultTemplate, createFullTemplate } from './template'
 import { templateReducer } from './templateReducer'
 
 const visibleKeys = (t: ReturnType<typeof createDefaultTemplate>) => t.columns.filter((c) => c.visible).map((c) => c.key)
@@ -65,5 +65,21 @@ describe('templateReducer', () => {
     }
     t = templateReducer(t, { type: 'toggleBlock', block: 'warehouse', visible: true })
     expect(t.warehouse.visible).toBe(true)
+  })
+
+  it('switches full product names and VAT display', () => {
+    let t = templateReducer(createDefaultTemplate(), { type: 'setFullProductNames', value: true })
+    t = templateReducer(t, { type: 'setVatDisplay', value: 'code' })
+    expect(t).toMatchObject({ fullProductNames: true, vatDisplay: 'code' })
+  })
+
+  it('full template has every field switched on', () => {
+    const t = createFullTemplate()
+    expect(t.columns.every((c) => c.visible)).toBe(true)
+    expect(t.totals.every((x) => x.visible)).toBe(true)
+    expect(Object.values(t.contacts.fields).every(Boolean)).toBe(true)
+    expect(Object.values(t.counterparty.fields).every(Boolean)).toBe(true)
+    expect(Object.values(t.payment.fields).every((f) => f.visible)).toBe(true)
+    expect(t).toMatchObject({ fullProductNames: true, vatDisplay: 'code', warehouse: { visible: true, showAddress: true } })
   })
 })

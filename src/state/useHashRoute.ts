@@ -7,15 +7,19 @@ import { useCallback, useEffect, useState } from 'react'
 export type Route =
   | { name: 'documents' }
   | { name: 'templates' }
-  | { name: 'editor'; templateId: string }
+  /** `from: 'documents'` — opened from the print dialog; going back returns to the documents list. */
+  | { name: 'editor'; templateId: string; from?: 'documents' }
   | { name: 'new' }
 
 export function parseHash(hash: string): Route {
-  const path = hash.replace(/^#\/?/, '')
+  const [path = '', query = ''] = hash.replace(/^#\/?/, '').split('?')
   const [section, id] = path.split('/')
   if (section !== 'templates') return { name: 'documents' }
   if (id === 'new') return { name: 'new' }
-  if (id) return { name: 'editor', templateId: decodeURIComponent(id) }
+  if (id) {
+    const fromDocuments = new URLSearchParams(query).get('from') === 'documents'
+    return { name: 'editor', templateId: decodeURIComponent(id), ...(fromDocuments && { from: 'documents' as const }) }
+  }
   return { name: 'templates' }
 }
 
@@ -28,7 +32,7 @@ export function routeToHash(route: Route): string {
     case 'new':
       return '#/templates/new'
     case 'editor':
-      return `#/templates/${encodeURIComponent(route.templateId)}`
+      return `#/templates/${encodeURIComponent(route.templateId)}${route.from ? `?from=${route.from}` : ''}`
   }
 }
 

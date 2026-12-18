@@ -105,6 +105,7 @@ const base = {
   customer,
   warehouse,
   bank,
+  vatCodes: { 21: 'A', 10: 'B', 4: 'C', 0: 'D' },
   shipping: 25,
   insurance: 10,
 }

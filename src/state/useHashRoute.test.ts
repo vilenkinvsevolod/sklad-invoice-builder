@@ -14,6 +14,7 @@ describe('hash routes', () => {
       { name: 'templates' },
       { name: 'new' },
       { name: 'editor', templateId: 'a b/c' },
+      { name: 'editor', templateId: 'abc', from: 'documents' },
     ]
     for (const route of routes) expect(parseHash(routeToHash(route))).toEqual(route)
   })
