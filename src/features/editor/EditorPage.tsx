@@ -107,7 +107,7 @@ export function EditorPage({ saved, isNew, onSave, onBack, backLabel = 'Invoice 
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <aside className="no-print w-[400px] shrink-0 overflow-y-auto border-r border-border bg-background" aria-label="Template settings">
+        <aside className="no-print relative w-[400px] shrink-0 overflow-y-auto border-r border-border bg-background" aria-label="Template settings">
           {SECTIONS.map(({ id, Component }) => (
             <div key={id} id={`section-${id}`}>
               <Component

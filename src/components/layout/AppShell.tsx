@@ -75,7 +75,8 @@ export function AppShell({ children, onSalesInvoices }: AppShellProps) {
         </div>
       </header>
 
-      <main className="app-main min-h-0 flex-1 overflow-auto">{children}</main>
+      {/* relative: absolutely positioned bits (e.g. sr-only labels) stay inside the scroll area. */}
+      <main className="app-main relative min-h-0 flex-1 overflow-auto">{children}</main>
     </div>
   )
 }
