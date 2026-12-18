@@ -6,8 +6,20 @@ import { assignVatCodes } from './vatCodes'
  * ("Invoice · with logo, several VAT rates and services").
  */
 
+/** Sample organization logo, as it would come from the organization settings. */
+const SELLER_LOGO =
+  'data:image/svg+xml,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 56 56">' +
+      '<circle cx="28" cy="28" r="26" fill="none" stroke="#8a6d1f" stroke-width="3"/>' +
+      '<circle cx="28" cy="28" r="19" fill="#b08d2c"/>' +
+      '<text x="28" y="35" font-family="Georgia,serif" font-size="20" font-weight="700" fill="#fff" text-anchor="middle">A</text>' +
+      '</svg>',
+  )
+
 const seller = {
   name: 'AGARO COIN AUCTION, S.L.',
+  logo: SELLER_LOGO,
   address: 'Pg. del Mar, 32, 17220 Sant Feliu de Guíxols, Girona, Spain',
   taxId: 'ESB55123456',
   regNumber: 'B-55123456',
@@ -108,6 +120,7 @@ const base = {
   bank,
   shipping: 25,
   insurance: 10,
+  servicesVatRate: 21,
 }
 
 const shortInvoice = { ...base, number: 'ESP00000002', lines: shortLines }

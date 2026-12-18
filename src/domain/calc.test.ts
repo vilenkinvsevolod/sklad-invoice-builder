@@ -66,3 +66,20 @@ describe('calcTotals', () => {
     expect(calcTotals(invoice).grandTotal).toBe(1)
   })
 })
+
+describe('services VAT', () => {
+  const base = SAMPLE_INVOICES.short.invoice
+
+  it('extracts VAT from VAT-inclusive shipping and insurance', () => {
+    // 25 + 10 incl. 21% → 6.07 VAT; the total does not change
+    const totals = calcTotals({ ...base, servicesVatRate: 21 })
+    expect(totals.servicesVat).toBe(6.07)
+    expect(totals.grandTotal).toBe(1195)
+  })
+
+  it('adds VAT on top of net services', () => {
+    const totals = calcTotals({ ...base, pricesIncludeVat: false, lines: [], servicesVatRate: 20 })
+    expect(totals.servicesVat).toBe(7)
+    expect(totals.grandTotal).toBe(42)
+  })
+})

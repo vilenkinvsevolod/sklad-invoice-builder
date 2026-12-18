@@ -14,6 +14,8 @@ export interface Party {
   email?: string
   phone?: string
   website?: string
+  /** Organization logo from the organization settings (URL or data URL). */
+  logo?: string
 }
 
 export interface BankDetails {
@@ -66,4 +68,6 @@ export interface Invoice {
   vatCodes: Record<number, string>
   shipping: number
   insurance: number
+  /** VAT rate of the services (shipping, insurance); their prices follow `pricesIncludeVat`. */
+  servicesVatRate: number
 }

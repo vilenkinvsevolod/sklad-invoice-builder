@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDate, formatMoney, formatPercent } from './format'
+import { addDays, formatDate, formatMoney, formatPercent } from './format'
 
 describe('format', () => {
   it('groups thousands with a no-break space and keeps two decimals', () => {
@@ -15,5 +15,13 @@ describe('format', () => {
   it('prints percents without trailing zeros', () => {
     expect(formatPercent(21)).toBe('21%')
     expect(formatPercent(5.5)).toBe('5.5%')
+  })
+})
+
+describe('addDays', () => {
+  it('adds calendar days across month and year ends', () => {
+    expect(addDays('2025-12-06', 10)).toBe('2025-12-16')
+    expect(addDays('2025-12-28', 10)).toBe('2026-01-07')
+    expect(addDays('2024-02-28', 1)).toBe('2024-02-29')
   })
 })
