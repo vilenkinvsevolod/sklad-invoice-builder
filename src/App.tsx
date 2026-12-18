@@ -1,5 +1,4 @@
 import { useCallback, useMemo, useState } from 'react'
-import { AppHeader } from '@/components/layout/AppHeader'
 import { SAMPLE_DOCUMENTS, type SalesDocument } from '@/domain/sampleDocuments'
 import { createDefaultTemplate } from '@/domain/template'
 import { DocumentsListPage } from '@/features/documents/DocumentsListPage'
@@ -52,11 +51,11 @@ export default function App() {
     }
   }
 
-  const section = route.name === 'templates' || route.name === 'editor' ? 'templates' : 'documents'
+  // No top navigation: templates open from printing ("Manage templates") and return with the back arrow.
+  const section = route.name === 'templates' ? 'templates' : 'documents'
 
   return (
     <div className="app-shell min-h-full">
-      <AppHeader section={section} onNavigate={(name) => navigate({ name })} />
       {section === 'documents' ? (
         <DocumentsListPage documents={SAMPLE_DOCUMENTS} onPrint={setPrinting} />
       ) : (
