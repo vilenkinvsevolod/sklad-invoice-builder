@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
+import { AppShell } from '@/components/layout/AppShell'
 import { SAMPLE_DOCUMENTS, type SalesDocument } from '@/domain/sampleDocuments'
 import { createDefaultTemplate } from '@/domain/template'
 import { DocumentsListPage } from '@/features/documents/DocumentsListPage'
@@ -20,45 +21,39 @@ export default function App() {
     [route.name],
   )
 
-  if (route.name === 'new' && newTemplate) {
-    return (
-      <EditorPage
-        key="new"
-        saved={newTemplate}
-        isNew
-        onBack={() => navigate({ name: 'templates' })}
-        onSave={(t) => {
-          const saved = save(t)
-          navigate({ name: 'editor', templateId: saved.id }, { replace: true })
-        }}
-      />
-    )
-  }
-
-  if (route.name === 'editor') {
-    const template = templates.find((t) => t.id === route.templateId)
-    if (template) {
+  const page = (() => {
+    if (route.name === 'new' && newTemplate) {
       return (
         <EditorPage
-          key={template.id}
-          saved={template}
-          isNew={false}
-          backLabel={route.from === 'documents' ? 'Sales invoices' : 'Invoice templates'}
-          onBack={() => navigate({ name: route.from === 'documents' ? 'documents' : 'templates' })}
-          onSave={save}
+          key="new"
+          saved={newTemplate}
+          isNew
+          onBack={() => navigate({ name: 'templates' })}
+          onSave={(t) => {
+            const saved = save(t)
+            navigate({ name: 'editor', templateId: saved.id }, { replace: true })
+          }}
         />
       )
     }
-  }
-
-  // No top navigation: templates open from printing ("Manage templates") and return with the back arrow.
-  const section = route.name === 'templates' ? 'templates' : 'documents'
-
-  return (
-    <div className="app-shell min-h-full">
-      {section === 'documents' ? (
-        <DocumentsListPage documents={SAMPLE_DOCUMENTS} onPrint={setPrinting} />
-      ) : (
+    if (route.name === 'editor') {
+      const template = templates.find((t) => t.id === route.templateId)
+      if (template) {
+        return (
+          <EditorPage
+            key={template.id}
+            saved={template}
+            isNew={false}
+            backLabel={route.from === 'documents' ? 'Sales invoices' : 'Invoice templates'}
+            onBack={() => navigate({ name: route.from === 'documents' ? 'documents' : 'templates' })}
+            onSave={save}
+          />
+        )
+      }
+    }
+    // Templates open from printing ("Manage templates") and return with the back arrow.
+    if (route.name === 'templates') {
+      return (
         <TemplatesListPage
           templates={templates}
           onOpen={(id) => navigate({ name: 'editor', templateId: id })}
@@ -69,7 +64,14 @@ export default function App() {
           onResetAll={resetAll}
           onBack={() => navigate({ name: 'documents' })}
         />
-      )}
+      )
+    }
+    return <DocumentsListPage documents={SAMPLE_DOCUMENTS} onPrint={setPrinting} />
+  })()
+
+  return (
+    <>
+      <AppShell onSalesInvoices={() => navigate({ name: 'documents' })}>{page}</AppShell>
       <PrintDialog
         document={printing}
         templates={templates}
@@ -84,6 +86,6 @@ export default function App() {
           navigate({ name: 'templates' })
         }}
       />
-    </div>
+    </>
   )
 }
