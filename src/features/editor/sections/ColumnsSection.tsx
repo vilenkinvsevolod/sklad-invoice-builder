@@ -105,7 +105,6 @@ export function ColumnsSection({ template, dispatch, expanded, onExpandedChange 
                 >
                   <Plus />
                   {column.label.trim() || COLUMN_META[column.key].defaultLabel}
-                  {COLUMN_META[column.key].vat && <VatTag />}
                 </Button>
               </li>
             ))}
@@ -181,13 +180,8 @@ function SortableColumn({ column, dispatch, canHide }: SortableColumnProps) {
           value={column.label}
           placeholder={meta.defaultLabel}
           onValueChange={(label) => dispatch({ type: 'renameColumn', key: column.key, label })}
-          className={cn('h-8 rounded-lg border-transparent hover:border-border', meta.vat && 'pr-12')}
+          className="h-8 rounded-lg border-transparent hover:border-border"
         />
-        {meta.vat && (
-          <span className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2">
-            <VatTag />
-          </span>
-        )}
       </div>
       {renamed && (
         <Button
@@ -212,8 +206,4 @@ function SortableColumn({ column, dispatch, canHide }: SortableColumnProps) {
       </Button>
     </li>
   )
-}
-
-function VatTag() {
-  return <span className="rounded-full bg-warning-subtle px-1.5 text-[11px] leading-4 font-medium text-warning">VAT</span>
 }
