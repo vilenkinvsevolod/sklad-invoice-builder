@@ -92,6 +92,27 @@ export function ColumnsSection({ template, dispatch, expanded, onExpandedChange 
         </DndContext>
       </div>
 
+      {hidden.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <GroupLabel>Add a column</GroupLabel>
+          <ul className="flex flex-wrap gap-2">
+            {hidden.map((column) => (
+              <li key={column.key}>
+                <Button
+                  size="sm"
+                  title={COLUMN_META[column.key].hint}
+                  onClick={() => dispatch({ type: 'toggleColumn', key: column.key, visible: true })}
+                >
+                  <Plus />
+                  {column.label.trim() || COLUMN_META[column.key].defaultLabel}
+                  {COLUMN_META[column.key].vat && <VatTag />}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {/* Caption → control is 4px everywhere, as in Field (Figma forms); groups are 16px apart. */}
       <div className="flex flex-col gap-1">
         <GroupLabel>Display</GroupLabel>
@@ -114,27 +135,6 @@ export function ColumnsSection({ template, dispatch, expanded, onExpandedChange 
           onChange={(value) => dispatch({ type: 'setVatDisplay', value })}
         />
       </div>
-
-      {hidden.length > 0 && (
-        <div className="flex flex-col gap-1">
-          <GroupLabel>Add a column</GroupLabel>
-          <ul className="flex flex-wrap gap-2">
-            {hidden.map((column) => (
-              <li key={column.key}>
-                <Button
-                  size="sm"
-                  title={COLUMN_META[column.key].hint}
-                  onClick={() => dispatch({ type: 'toggleColumn', key: column.key, visible: true })}
-                >
-                  <Plus />
-                  {column.label.trim() || COLUMN_META[column.key].defaultLabel}
-                  {COLUMN_META[column.key].vat && <VatTag />}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
     </SectionShell>
   )
 }
