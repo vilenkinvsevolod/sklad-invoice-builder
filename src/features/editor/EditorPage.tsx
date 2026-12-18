@@ -9,7 +9,14 @@ import { cn } from '@/lib/cn'
 import type { BlockId } from '../preview/InvoiceDocument'
 import { PreviewPane } from '../preview/PreviewPane'
 import { ColumnsSection } from './sections/ColumnsSection'
-import { ContactsSection, CounterpartySection, NoteSection, PaymentSection, WarehouseSection } from './sections/DetailsSections'
+import {
+  ContactsSection,
+  CounterpartySection,
+  NoteSection,
+  PaymentSection,
+  ValiditySection,
+  WarehouseSection,
+} from './sections/DetailsSections'
 import { LogoSection } from './sections/LogoSection'
 import { TotalsSection } from './sections/TotalsSection'
 import type { SectionProps } from './sections/types'
@@ -19,6 +26,7 @@ const SECTIONS: { id: BlockId; Component: (props: SectionProps) => React.ReactNo
   { id: 'logo', Component: LogoSection },
   { id: 'contacts', Component: ContactsSection },
   { id: 'counterparty', Component: CounterpartySection },
+  { id: 'validity', Component: ValiditySection },
   { id: 'warehouse', Component: WarehouseSection },
   { id: 'table', Component: ColumnsSection },
   { id: 'totals', Component: TotalsSection },

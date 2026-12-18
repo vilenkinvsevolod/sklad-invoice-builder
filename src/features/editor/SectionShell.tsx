@@ -13,7 +13,8 @@ interface SectionShellProps {
   /** Sections that can be removed from the invoice entirely get a switch. */
   visible?: boolean
   onVisibleChange?: (visible: boolean) => void
-  children: ReactNode
+  /** Sections without settings (only the switch) have no body and no chevron. */
+  children?: ReactNode
 }
 
 /** Accordion item of the settings panel (structure follows the LB invoice template builder). */
@@ -31,14 +32,15 @@ export function SectionShell({
   const hidden = visible === false
 
   return (
-    <section className={cn('border-b border-border transition-colors duration-200 ease-snappy', expanded && 'bg-accent')}>
+    <section className={cn('border-b border-border transition-colors duration-200 ease-snappy', expanded && children && 'bg-accent')}>
       <div className="flex items-center gap-3 px-4 py-3">
         <button
           type="button"
-          aria-expanded={expanded}
-          aria-controls={contentId}
+          aria-expanded={children ? expanded : undefined}
+          aria-controls={children ? contentId : undefined}
+          disabled={!children}
           onClick={() => onExpandedChange(!expanded)}
-          className="flex min-w-0 flex-1 items-center gap-3 text-left"
+          className="flex min-w-0 flex-1 items-center gap-3 text-left disabled:cursor-default"
         >
           <Icon className={cn('size-5 shrink-0', hidden ? 'text-muted-foreground' : 'text-foreground')} />
           <span className="min-w-0 flex-1">
@@ -49,6 +51,7 @@ export function SectionShell({
         {onVisibleChange && visible !== undefined && (
           <Switch checked={visible} onCheckedChange={onVisibleChange} aria-label={`Show ${title.toLowerCase()} on the invoice`} />
         )}
+        {children ? (
         <button
           type="button"
           aria-label={expanded ? `Collapse ${title}` : `Expand ${title}`}
@@ -57,8 +60,12 @@ export function SectionShell({
         >
           <ChevronDown className={cn('size-4 transition-transform duration-200 ease-snappy', expanded && 'rotate-180')} />
         </button>
+        ) : (
+          <span className="size-7" aria-hidden />
+        )}
       </div>
       {/* Height animates through grid rows 0fr → 1fr; collapsed content stays out of the tab order. */}
+      {children && (
       <div
         id={contentId}
         inert={!expanded}
@@ -71,6 +78,7 @@ export function SectionShell({
           <div className={cn('flex flex-col gap-4 px-4 pt-1 pb-5', hidden && 'opacity-60')}>{children}</div>
         </div>
       </div>
+      )}
     </section>
   )
 }
