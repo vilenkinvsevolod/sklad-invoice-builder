@@ -18,7 +18,7 @@ import { EyeOff, GripVertical, Plus, RotateCcw, Table2 } from 'lucide-react'
 import type { Dispatch } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
-import { SegmentedControl } from '@/components/ui/SegmentedControl'
+import { RadioGroup } from '@/components/ui/RadioGroup'
 import { Field, FitInput } from '@/components/ui/Input'
 import { COLUMN_META, type ColumnConfig, type VatDisplay } from '@/domain/template'
 import type { TemplateAction } from '@/domain/templateReducer'
@@ -28,10 +28,10 @@ import { GroupLabel, SectionShell } from '../SectionShell'
 import type { SectionProps } from './types'
 
 const VAT_DISPLAY_OPTIONS = [
-  { value: 'rate', label: '21%' },
-  { value: 'code', label: 'A' },
-  { value: 'both', label: 'A 21%' },
-] as const satisfies readonly { value: VatDisplay; label: string }[]
+  { value: 'rate', label: 'Rate', hint: '21%' },
+  { value: 'code', label: 'Code', hint: 'A' },
+  { value: 'both', label: 'Code and rate', hint: 'A 21%' },
+] as const satisfies readonly { value: VatDisplay; label: string; hint: string }[]
 
 /** Requirements 1 and 2: rename columns; add and hide columns, VAT amount included. */
 export function ColumnsSection({ template, dispatch, expanded, onExpandedChange }: SectionProps) {
@@ -99,16 +99,17 @@ export function ColumnsSection({ template, dispatch, expanded, onExpandedChange 
           checked={template.fullProductNames}
           onCheckedChange={(value) => dispatch({ type: 'setFullProductNames', value })}
         />
-        {/* Codes come from References → VAT; totals always print the rate next to a code. */}
-        <div className="flex items-center justify-between gap-3">
-          <span>VAT in the table</span>
-          <SegmentedControl
-            aria-label="VAT in the table"
-            value={template.vatDisplay}
-            options={VAT_DISPLAY_OPTIONS}
-            onChange={(value) => dispatch({ type: 'setVatDisplay', value })}
-          />
-        </div>
+      </div>
+
+      {/* Codes come from References → VAT; totals always print the rate next to a code. */}
+      <div className="flex flex-col gap-2">
+        <GroupLabel>VAT display</GroupLabel>
+        <RadioGroup
+          aria-label="VAT display"
+          value={template.vatDisplay}
+          options={VAT_DISPLAY_OPTIONS}
+          onChange={(value) => dispatch({ type: 'setVatDisplay', value })}
+        />
       </div>
 
       {hidden.length > 0 && (
