@@ -14,6 +14,7 @@ const LIMIT: Record<TotalKey, WidthLimit> = {
   vat: PRINT_LIMITS.vatLabel,
   shipping: PRINT_LIMITS.totalLabel,
   insurance: PRINT_LIMITS.totalLabel,
+  servicesVat: PRINT_LIMITS.vatLabel,
   grandTotal: PRINT_LIMITS.grandTotalLabel,
 }
 

@@ -82,4 +82,11 @@ describe('templateReducer', () => {
     expect(Object.values(t.payment.fields).every((f) => f.visible)).toBe(true)
     expect(t).toMatchObject({ fullProductNames: true, vatDisplay: 'code', warehouse: { visible: true, showAddress: true } })
   })
+
+  it('keeps the validity term within 0–365 whole days', () => {
+    const t = createDefaultTemplate()
+    expect(templateReducer(t, { type: 'setValidityDays', days: 14.6 }).validity.days).toBe(15)
+    expect(templateReducer(t, { type: 'setValidityDays', days: 999 }).validity.days).toBe(365)
+    expect(templateReducer(t, { type: 'setValidityDays', days: Number.NaN }).validity.days).toBe(0)
+  })
 })

@@ -27,6 +27,13 @@ export function formatDate(iso: string): string {
   return `${d}.${m}.${y}`
 }
 
+/** "2025-12-06" + 10 days → "2025-12-16" (calendar days, no time zone shifts). */
+export function addDays(iso: string, days: number): string {
+  const date = new Date(`${iso}T00:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().slice(0, 10)
+}
+
 export function formatQuantity(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(3).replace(/0+$/, '')
 }

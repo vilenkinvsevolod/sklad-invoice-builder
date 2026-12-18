@@ -1,6 +1,6 @@
-import { Contact, CreditCard, StickyNote, UserRound, Warehouse } from 'lucide-react'
+import { CalendarClock, Contact, CreditCard, StickyNote, UserRound, Warehouse } from 'lucide-react'
 import { Checkbox } from '@/components/ui/Checkbox'
-import { Field, FitInput, Textarea } from '@/components/ui/Input'
+import { Field, FitInput, Input, Textarea } from '@/components/ui/Input'
 import {
   CONTACT_FIELD_LABEL,
   COUNTERPARTY_FIELD_LABEL,
@@ -78,6 +78,45 @@ export function CounterpartySection({ template, dispatch, expanded, onExpandedCh
           ))}
         </div>
       </div>
+    </SectionShell>
+  )
+}
+
+/** The date the invoice is valid until: the invoice date plus a term in days. */
+export function ValiditySection({ template, dispatch, expanded, onExpandedChange }: SectionProps) {
+  const { visible, label, days } = template.validity
+  return (
+    <SectionShell
+      icon={CalendarClock}
+      title="Valid until"
+      summary={`${days} ${days === 1 ? 'day' : 'days'} after the invoice date`}
+      expanded={expanded}
+      onExpandedChange={onExpandedChange}
+      visible={visible}
+      onVisibleChange={(v) => dispatch({ type: 'toggleBlock', block: 'validity', visible: v })}
+    >
+      <Field label="Caption" htmlFor="val-label">
+        <FitInput
+          id="val-label"
+          value={label}
+          placeholder="Valid until"
+          printLimit={PRINT_LIMITS.warehouseLabel}
+          onValueChange={(v) => dispatch({ type: 'setValidityLabel', label: v })}
+        />
+      </Field>
+      <Field label="Days after the invoice date" htmlFor="val-days">
+        <Input
+          id="val-days"
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={365}
+          step={1}
+          value={days}
+          onChange={(e) => dispatch({ type: 'setValidityDays', days: e.target.valueAsNumber })}
+          className="w-32 text-right"
+        />
+      </Field>
     </SectionShell>
   )
 }

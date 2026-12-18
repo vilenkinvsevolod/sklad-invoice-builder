@@ -1,7 +1,7 @@
 import { ImageIcon } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { calcLine, calcTotals, type InvoiceTotals } from '@/domain/calc'
-import { currencySymbol, formatDate, formatMoney, formatPercent, formatQuantity } from '@/domain/format'
+import { addDays, currencySymbol, formatDate, formatMoney, formatPercent, formatQuantity } from '@/domain/format'
 import type { Invoice, InvoiceLine } from '@/domain/invoice'
 import {
   COLUMN_META,
@@ -18,7 +18,7 @@ import { SHEET } from './sheet'
 import { paginate, type Measurements, type Page, type PartKey } from './paginate'
 
 /** Parts of the sheet that map to editor sections (used for highlight and click-to-edit). */
-export type BlockId = 'logo' | 'contacts' | 'counterparty' | 'warehouse' | 'table' | 'totals' | 'note' | 'payment'
+export type BlockId = 'logo' | 'contacts' | 'counterparty' | 'validity' | 'warehouse' | 'table' | 'totals' | 'note' | 'payment'
 
 export interface InvoicePagesProps {
   template: InvoiceTemplate
@@ -196,7 +196,7 @@ function Part({ part, ctx, activeBlock, onBlockClick, onImageLoad }: PartProps) 
       return (
         <header data-part="header" className="flex items-start justify-between gap-8 border-b border-neutral-200 pb-6">
           <div className="flex min-w-0 items-center gap-4">
-            {template.logo.visible && block('logo', <Logo src={template.logo.src} onLoad={onImageLoad} />, '-m-1 p-1')}
+            {template.logo.visible && block('logo', <Logo src={invoice.seller.logo} onLoad={onImageLoad} />, '-m-1 p-1')}
             <h1 className="text-2xl leading-8 font-normal">{invoice.seller.name}</h1>
           </div>
           {template.contacts.visible &&
@@ -215,8 +215,15 @@ function Part({ part, ctx, activeBlock, onBlockClick, onImageLoad }: PartProps) 
             <dd className="text-right font-medium">{invoice.number}</dd>
             <dt className="text-neutral-500">Invoice date</dt>
             <dd className="text-right font-medium">{formatDate(invoice.date)}</dd>
-            <dt className="text-neutral-500">Due date</dt>
-            <dd className="text-right font-medium">{formatDate(invoice.dueDate)}</dd>
+            {template.validity.visible &&
+              block(
+                'validity',
+                <>
+                  <dt className="text-neutral-500 [overflow-wrap:anywhere]">{template.validity.label || 'Valid until'}</dt>
+                  <dd className="text-right font-medium">{formatDate(addDays(invoice.date, template.validity.days))}</dd>
+                </>,
+                'col-span-2 -mx-1 grid grid-cols-subgrid px-1',
+              )}
             {template.warehouse.visible &&
               block(
                 'warehouse',
@@ -295,11 +302,11 @@ function Block({ id, active, onClick, className, children }: BlockProps) {
   )
 }
 
-function Logo({ src, onLoad }: { src: string | null; onLoad?: () => void }) {
+function Logo({ src, onLoad }: { src?: string; onLoad?: () => void }) {
   if (src) return <img src={src} alt="Company logo" onLoad={onLoad} className="max-h-14 max-w-[180px] object-contain" />
-  // Empty slot: visible while editing, never printed.
+  // The organization has no logo yet: an empty slot while editing, nothing on paper.
   return (
-    <div className="no-print flex size-14 items-center justify-center rounded-lg bg-neutral-100 text-neutral-500" title="No logo uploaded">
+    <div className="no-print flex size-14 items-center justify-center rounded-lg bg-neutral-100 text-neutral-500" title="No logo in the organization settings">
       <ImageIcon className="size-5" />
     </div>
   )
@@ -441,6 +448,14 @@ function Totals({ ctx }: { ctx: DocContext }) {
             return <TotalRow key={t.key} label={label} value={formatMoney(totals.shipping)} />
           case 'insurance':
             return <TotalRow key={t.key} label={label} value={formatMoney(totals.insurance)} />
+          case 'servicesVat':
+            return (
+              <TotalRow
+                key={t.key}
+                label={`${label} ${vatTotalMark(invoice.servicesVatRate, ctx)}${invoice.pricesIncludeVat ? ' (incl.)' : ''}`}
+                value={formatMoney(totals.servicesVat)}
+              />
+            )
           case 'grandTotal':
             return (
               <div key={t.key} className="mt-2 flex justify-between gap-4 border-t border-neutral-950 px-2 pt-3 text-sm font-medium uppercase">
@@ -516,8 +531,6 @@ function cellValue(key: ColumnKey, line: InvoiceLine, index: number, ctx: DocCon
       return line.title
     case 'quantity':
       return formatQuantity(line.quantity)
-    case 'unit':
-      return line.unit
     case 'price':
       return formatMoney(line.price)
     case 'discount':

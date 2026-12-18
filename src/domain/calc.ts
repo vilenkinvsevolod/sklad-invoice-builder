@@ -46,6 +46,8 @@ export interface InvoiceTotals {
   vatTotal: number
   shipping: number
   insurance: number
+  /** VAT on services (shipping and insurance) at `servicesVatRate`. */
+  servicesVat: number
   grandTotal: number
 }
 
@@ -68,7 +70,12 @@ export function calcTotals(invoice: Invoice): InvoiceTotals {
     .map(([rate, cents]) => ({ rate, amount: fromCents(cents) }))
   const vatCents = [...vatByRate.values()].reduce((sum, cents) => sum + cents, 0)
   const extrasCents = toCents(invoice.shipping) + toCents(invoice.insurance)
-  const grandCents = amountCents + (invoice.pricesIncludeVat ? 0 : vatCents) + extrasCents
+  const rate = invoice.servicesVatRate / 100
+  const servicesVatCents = invoice.pricesIncludeVat
+    ? extrasCents - Math.round(extrasCents / (1 + rate))
+    : Math.round(extrasCents * rate)
+  const grandCents =
+    amountCents + extrasCents + (invoice.pricesIncludeVat ? 0 : vatCents + servicesVatCents)
 
   return {
     subtotal: fromCents(grossCents),
@@ -77,6 +84,7 @@ export function calcTotals(invoice: Invoice): InvoiceTotals {
     vatTotal: fromCents(vatCents),
     shipping: invoice.shipping,
     insurance: invoice.insurance,
+    servicesVat: fromCents(servicesVatCents),
     grandTotal: fromCents(grandCents),
   }
 }

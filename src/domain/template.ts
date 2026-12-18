@@ -6,7 +6,7 @@
  * add a migration in storage.ts when the shape changes.
  */
 
-export const TEMPLATE_VERSION = 2
+export const TEMPLATE_VERSION = 3
 
 /* ---------- Items table ---------- */
 
@@ -18,7 +18,6 @@ export type ColumnKey =
   | 'auctionNumber'
   | 'title'
   | 'quantity'
-  | 'unit'
   | 'price'
   | 'discount'
   | 'vatRate'
@@ -50,7 +49,6 @@ export const COLUMN_META: Record<ColumnKey, ColumnMeta> = {
   auctionNumber: { defaultLabel: 'Auction №', align: 'left', hint: 'Auction the lot was sold at' },
   title: { defaultLabel: 'Description', align: 'left', hint: 'Product title' },
   quantity: { defaultLabel: 'Quantity', align: 'right', hint: 'Number of units' },
-  unit: { defaultLabel: 'Unit', align: 'left', hint: 'Unit of measure' },
   price: { defaultLabel: 'Price', align: 'right', hint: 'Unit price' },
   discount: { defaultLabel: 'Discount', align: 'right', hint: 'Line discount, %' },
   vatRate: { defaultLabel: 'VAT', align: 'right', vat: true, hint: 'VAT rate, %' },
@@ -60,7 +58,7 @@ export const COLUMN_META: Record<ColumnKey, ColumnMeta> = {
 
 /* ---------- Totals ---------- */
 
-export type TotalKey = 'subtotal' | 'discount' | 'vat' | 'shipping' | 'insurance' | 'grandTotal'
+export type TotalKey = 'subtotal' | 'discount' | 'vat' | 'shipping' | 'insurance' | 'servicesVat' | 'grandTotal'
 
 export interface TotalConfig {
   key: TotalKey
@@ -74,6 +72,7 @@ export const TOTAL_META: Record<TotalKey, { defaultLabel: string; hint: string; 
   vat: { defaultLabel: 'VAT', hint: 'One row per VAT rate, e.g. “VAT 21%”' },
   shipping: { defaultLabel: 'Shipping costs', hint: 'Delivery and handling' },
   insurance: { defaultLabel: 'Insurance', hint: 'Shipment insurance' },
+  servicesVat: { defaultLabel: 'VAT on services', hint: 'VAT included in shipping and insurance' },
   grandTotal: { defaultLabel: 'Total', hint: 'Always shown on the invoice', locked: true },
 }
 
@@ -120,10 +119,9 @@ export interface InvoiceTemplate {
   /** Document heading above the items table. */
   title: string
 
+  /** The logo itself comes from the organization settings; the template only shows or hides it. */
   logo: {
     visible: boolean
-    /** Data URL of an uploaded image; null shows a placeholder in the editor and nothing on paper. */
-    src: string | null
   }
 
   /** Seller contacts printed in the header. */
@@ -143,6 +141,13 @@ export interface InvoiceTemplate {
     visible: boolean
     label: string
     showAddress: boolean
+  }
+
+  /** "Valid until" row: the invoice date plus a number of days. */
+  validity: {
+    visible: boolean
+    label: string
+    days: number
   }
 
   payment: {
@@ -170,7 +175,7 @@ export const createId = (): string =>
 
 export function createDefaultColumns(): ColumnConfig[] {
   const visible: ColumnKey[] = ['index', 'article', 'lotNumber', 'title', 'quantity', 'price', 'vatRate', 'amount']
-  const hidden: ColumnKey[] = ['systemId', 'auctionNumber', 'unit', 'discount', 'vatAmount']
+  const hidden: ColumnKey[] = ['systemId', 'auctionNumber', 'discount', 'vatAmount']
   return [
     ...visible.map((key) => ({ key, label: COLUMN_META[key].defaultLabel, visible: true })),
     ...hidden.map((key) => ({ key, label: COLUMN_META[key].defaultLabel, visible: false })),
@@ -178,8 +183,9 @@ export function createDefaultColumns(): ColumnConfig[] {
 }
 
 export function createDefaultTotals(): TotalConfig[] {
-  const order: TotalKey[] = ['subtotal', 'discount', 'vat', 'shipping', 'insurance', 'grandTotal']
-  return order.map((key) => ({ key, label: TOTAL_META[key].defaultLabel, visible: key !== 'discount' }))
+  const order: TotalKey[] = ['subtotal', 'discount', 'vat', 'shipping', 'insurance', 'servicesVat', 'grandTotal']
+  const hidden: TotalKey[] = ['discount', 'servicesVat']
+  return order.map((key) => ({ key, label: TOTAL_META[key].defaultLabel, visible: !hidden.includes(key) }))
 }
 
 export function createDefaultTemplate(overrides: Partial<InvoiceTemplate> = {}): InvoiceTemplate {
@@ -190,7 +196,7 @@ export function createDefaultTemplate(overrides: Partial<InvoiceTemplate> = {}):
     isDefault: false,
     updatedAt: new Date().toISOString(),
     title: 'Invoice',
-    logo: { visible: true, src: null },
+    logo: { visible: true },
     contacts: {
       visible: true,
       fields: { address: false, email: true, phone: true, website: false },
@@ -201,6 +207,7 @@ export function createDefaultTemplate(overrides: Partial<InvoiceTemplate> = {}):
       fields: { address: true, taxId: false, regNumber: false, email: false, phone: false },
     },
     warehouse: { visible: false, label: 'Warehouse', showAddress: false },
+    validity: { visible: true, label: 'Valid until', days: 10 },
     payment: {
       visible: true,
       title: 'Payment instructions',
@@ -227,7 +234,7 @@ export function createFullTemplate(overrides: Partial<InvoiceTemplate> = {}): In
   return {
     ...base,
     name: 'Full of fields invoice',
-    logo: { visible: true, src: null },
+    logo: { visible: true },
     contacts: { visible: true, fields: { address: true, email: true, phone: true, website: true } },
     counterparty: {
       visible: true,
@@ -235,6 +242,7 @@ export function createFullTemplate(overrides: Partial<InvoiceTemplate> = {}): In
       fields: { address: true, taxId: true, regNumber: true, email: true, phone: true },
     },
     warehouse: { visible: true, label: 'Warehouse', showAddress: true },
+    validity: { visible: true, label: 'Valid until', days: 10 },
     payment: {
       ...base.payment,
       visible: true,

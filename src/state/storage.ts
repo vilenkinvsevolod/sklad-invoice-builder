@@ -1,5 +1,5 @@
 import { TEMPLATE_VERSION, createDefaultTemplate, createFullTemplate, type InvoiceTemplate } from '@/domain/template'
-import { normalizeColumns } from '@/domain/templateReducer'
+import { normalizeColumns, normalizeTotals } from '@/domain/templateReducer'
 
 /**
  * Prototype persistence: templates live in localStorage of the viewer's browser.
@@ -19,7 +19,7 @@ export function createSeedTemplates(): InvoiceTemplate[] {
     createDefaultTemplate({ name: 'Standard invoice', isDefault: true }),
     createDefaultTemplate({
       name: 'Compact, no bank details',
-      logo: { visible: false, src: null },
+      logo: { visible: false },
       payment: { ...createDefaultTemplate().payment, visible: false },
       warehouse: { visible: true, label: 'Shipped from', showAddress: false },
     }),
@@ -36,11 +36,14 @@ function isTemplate(value: unknown): value is InvoiceTemplate {
 /**
  * Upgrades a template saved by an older version of the prototype.
  * v1 → v2: product names on one line and VAT as a rate — the behaviour v1 had.
+ * v2 → v3: the logo comes from the organization (no uploaded image), "Unit" column removed,
+ * "Valid until" row and "VAT on services" total added.
  * Any missing field falls back to the default, so partial data never crashes the form.
  */
 function migrate(template: InvoiceTemplate): InvoiceTemplate {
   const defaults = createDefaultTemplate()
-  return normalizeColumns({ ...defaults, ...template, version: TEMPLATE_VERSION })
+  const merged = { ...defaults, ...template, logo: { visible: template.logo?.visible ?? true }, version: TEMPLATE_VERSION as typeof TEMPLATE_VERSION }
+  return normalizeTotals(normalizeColumns(merged))
 }
 
 /** Data saved before v2 gets the "Full of fields invoice" template that came with v2. */

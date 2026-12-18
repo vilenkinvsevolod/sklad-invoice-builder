@@ -12,18 +12,19 @@ import {
 } from './template'
 
 /** Blocks that can be switched on and off as a whole. */
-export type ToggleableBlock = 'logo' | 'contacts' | 'counterparty' | 'warehouse' | 'payment' | 'note'
+export type ToggleableBlock = 'logo' | 'contacts' | 'counterparty' | 'warehouse' | 'validity' | 'payment' | 'note'
 
 export type TemplateAction =
   | { type: 'rename'; name: string }
   | { type: 'setTitle'; title: string }
   | { type: 'toggleBlock'; block: ToggleableBlock; visible: boolean }
-  | { type: 'setLogo'; src: string | null }
   | { type: 'toggleContactField'; field: ContactField; visible: boolean }
   | { type: 'toggleCounterpartyField'; field: CounterpartyField; visible: boolean }
   | { type: 'setCounterpartyLabel'; label: string }
   | { type: 'setWarehouseLabel'; label: string }
   | { type: 'toggleWarehouseAddress'; visible: boolean }
+  | { type: 'setValidityLabel'; label: string }
+  | { type: 'setValidityDays'; days: number }
   | { type: 'setPaymentTitle'; title: string }
   | { type: 'togglePaymentField'; field: PaymentField; visible: boolean }
   | { type: 'setPaymentFieldLabel'; field: PaymentField; label: string }
@@ -49,9 +50,6 @@ export function templateReducer(state: InvoiceTemplate, action: TemplateAction):
     case 'toggleBlock':
       return { ...state, [action.block]: { ...state[action.block], visible: action.visible } }
 
-    case 'setLogo':
-      return { ...state, logo: { ...state.logo, src: action.src, visible: action.src ? true : state.logo.visible } }
-
     case 'toggleContactField':
       return {
         ...state,
@@ -75,6 +73,12 @@ export function templateReducer(state: InvoiceTemplate, action: TemplateAction):
 
     case 'toggleWarehouseAddress':
       return { ...state, warehouse: { ...state.warehouse, showAddress: action.visible } }
+
+    case 'setValidityLabel':
+      return { ...state, validity: { ...state.validity, label: action.label } }
+
+    case 'setValidityDays':
+      return { ...state, validity: { ...state.validity, days: clampDays(action.days) } }
 
     case 'setPaymentTitle':
       return { ...state, payment: { ...state.payment, title: action.title } }
@@ -150,6 +154,21 @@ export function templateReducer(state: InvoiceTemplate, action: TemplateAction):
     case 'replace':
       return action.template
   }
+}
+
+/** A validity term between 0 and 365 whole days. */
+export const clampDays = (days: number): number => (Number.isFinite(days) ? Math.min(365, Math.max(0, Math.round(days))) : 0)
+
+/** Keeps known totals only and adds totals that appeared in newer versions, hidden, before the grand total. */
+export function normalizeTotals(template: InvoiceTemplate): InvoiceTemplate {
+  const known = template.totals.filter((t) => t.key in TOTAL_META)
+  const missing = (Object.keys(TOTAL_META) as TotalKey[])
+    .filter((key) => !known.some((t) => t.key === key))
+    .map((key) => ({ key, label: TOTAL_META[key].defaultLabel, visible: false }))
+  const grand = known.findIndex((t) => t.key === 'grandTotal')
+  const totals = [...known]
+  totals.splice(grand === -1 ? totals.length : grand, 0, ...missing)
+  return { ...template, totals }
 }
 
 /** Keeps known columns only and appends columns added in newer versions of the app. */

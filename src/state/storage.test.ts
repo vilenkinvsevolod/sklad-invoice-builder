@@ -18,9 +18,28 @@ describe('storage', () => {
 
     const first = loadState().templates
     expect(first.map((t) => t.name)).toEqual(['Mine', 'Full of fields invoice'])
-    expect(first[0]).toMatchObject({ version: 2, fullProductNames: false, vatDisplay: 'rate' })
+    expect(first[0]).toMatchObject({ version: 3, fullProductNames: false, vatDisplay: 'rate' })
 
     localStorage.setItem(KEY, JSON.stringify({ templates: first }))
     expect(loadState().templates).toHaveLength(2)
+  })
+
+  it('upgrades v2 templates: no uploaded logo, no Unit column, new rows added hidden', () => {
+    const t = createDefaultTemplate({ name: 'Old' })
+    const v2 = {
+      ...t,
+      version: 2,
+      logo: { visible: false, src: 'data:image/png;base64,AAA' },
+      columns: [...t.columns, { key: 'unit', label: 'Unit', visible: true }],
+      totals: t.totals.filter((x) => x.key !== 'servicesVat'),
+    }
+    localStorage.setItem(KEY, JSON.stringify({ templates: [v2] }))
+
+    const [migrated] = loadState().templates
+    expect(migrated?.logo).toEqual({ visible: false })
+    expect(migrated?.columns.map((c) => c.key)).not.toContain('unit')
+    expect(migrated?.totals.map((x) => x.key).slice(-2)).toEqual(['servicesVat', 'grandTotal'])
+    expect(migrated?.totals.find((x) => x.key === 'servicesVat')?.visible).toBe(false)
+    expect(migrated?.validity).toEqual({ visible: true, label: 'Valid until', days: 10 })
   })
 })
