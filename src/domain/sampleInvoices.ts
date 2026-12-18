@@ -1,5 +1,5 @@
 import type { Invoice, InvoiceLine } from './invoice'
-import { VAT_REFERENCES, assignVatCodes, type VatCountry } from './vatCodes'
+import { assignVatCodes } from './vatCodes'
 
 /**
  * Sample documents for the preview. Data mirrors the Figma print form
@@ -113,20 +113,15 @@ const base = {
 const shortInvoice = { ...base, number: 'ESP00000002', lines: shortLines }
 const longInvoice = { ...base, number: 'ESP00000003', lines: longLines }
 
-/**
- * The sample with rates and VAT codes of a country's VAT reference: the standard rate (21% in
- * Spain) is replaced by the country's one, codes come from that reference.
- */
-export function withVatReference(invoice: Omit<Invoice, 'vatCodes'>, country: VatCountry): Invoice {
-  const reference = VAT_REFERENCES[country]
-  const lines = invoice.lines.map((l) => (l.vatRate === 21 ? { ...l, vatRate: reference.standardRate } : l))
-  const rates = [...new Set(lines.map((l) => l.vatRate))]
-  return { ...invoice, lines, vatCodes: assignVatCodes(rates, reference) }
-}
+/** Codes of the document's rates, as the VAT reference would give them (Spain: no legal letters, so A, B…). */
+const withVatCodes = (invoice: Omit<Invoice, 'vatCodes'>): Invoice => ({
+  ...invoice,
+  vatCodes: assignVatCodes(invoice.lines.map((l) => l.vatRate)),
+})
 
 export const SAMPLE_INVOICES = {
-  short: { label: '4 items', invoice: withVatReference(shortInvoice, 'ES') },
-  long: { label: '28 items', invoice: withVatReference(longInvoice, 'ES') },
+  short: { label: '4 items', invoice: withVatCodes(shortInvoice) },
+  long: { label: '28 items', invoice: withVatCodes(longInvoice) },
 } as const
 
 export type SampleKey = keyof typeof SAMPLE_INVOICES
