@@ -60,7 +60,7 @@ export function LogoSection({ template, dispatch, expanded, onExpandedChange }: 
         <button
           type="button"
           onClick={() => fileRef.current?.click()}
-          className="flex h-24 flex-col items-center justify-center gap-1.5 rounded-[var(--radius-control)] border border-dashed border-primary/50 bg-background px-4 text-center transition-colors duration-150 ease-snappy hover:bg-sky-50 active:scale-[0.99]"
+          className="flex h-24 flex-col items-center justify-center gap-1.5 rounded-[var(--radius-control)] border border-dashed border-primary/50 bg-background px-4 text-center transition-colors duration-150 ease-snappy hover:bg-accent active:scale-[0.99]"
         >
           <span className="flex items-center gap-2 font-medium text-primary">
             <ImagePlus className="size-4" />

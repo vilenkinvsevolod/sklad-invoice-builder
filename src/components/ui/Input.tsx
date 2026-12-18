@@ -4,7 +4,7 @@ import { fitText, type WidthLimit } from '@/lib/textFit'
 
 const FIELD =
   'w-full border border-border bg-background px-3 text-foreground placeholder:text-muted-foreground ' +
-  'transition-colors duration-150 ease-snappy hover:border-neutral-300 focus:border-primary focus:outline-none disabled:bg-muted'
+  'transition-colors duration-150 ease-snappy hover:border-muted-foreground/40 focus:border-primary focus:outline-none disabled:bg-muted'
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input(
   { className, ...props },

@@ -21,7 +21,7 @@ export function Checkbox({ checked, onCheckedChange, label, disabled, className 
         disabled={disabled}
         onCheckedChange={(value) => onCheckedChange(value === true)}
         className={cn(
-          'flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-neutral-300 bg-background',
+          'flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-muted-foreground/50 bg-background',
           'data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground',
           'disabled:cursor-not-allowed disabled:opacity-50',
         )}

@@ -26,10 +26,15 @@
   --color-accent-strong: #e0f2fe;
   --color-accent-foreground: #0369a1;
 
+  --color-card: #ffffff;
+  --color-popover: #ffffff;
+  --color-brand: #0c4a6e;
   --color-success: #059669;
+  --color-success-soft: #f0fdf4;
   --color-destructive: #dc2626;
   --color-warning: #9a3412;
   --color-warning-subtle: #fff7ed;
+  --color-payment-partial: #ea580c;
 
   /* 36px controls use a 12px radius (product rule). */
   --radius-control: 12px;
@@ -41,6 +46,42 @@
   --ease-snappy: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-move: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* Dark theme of the live product (same token names, GitHub-like palette). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+.dark {
+  --color-background: #161b22;
+  --color-foreground: #e6edf3;
+  --color-page: #0d1117;
+  --color-card: #161b22;
+  --color-popover: #1c2128;
+  --color-muted: #21262d;
+  --color-muted-foreground: #8b949e;
+  --color-border: #30363d;
+  --color-input: #30363d;
+  --color-ring: #38bdf8;
+  --color-primary: #38bdf8;
+  --color-primary-foreground: #0c1a26;
+  --color-primary-active: #7dd3fc;
+  --color-accent: #0c2a3f;
+  --color-accent-strong: #0f3854;
+  --color-accent-foreground: #7dd3fc;
+  --color-brand: #7dd3fc;
+  --color-success: #34d399;
+  --color-success-soft: #0f2a20;
+  --color-destructive: #f87171;
+  --color-warning: #fdba74;
+  --color-warning-subtle: #3b2412;
+  --color-payment-partial: #fb923c;
+  color-scheme: dark;
+}
+
+/* The invoice sheet is paper: it keeps the light palette in the dark theme. */
+.dark .invoice-sheet {
+  --color-accent-strong: #e0f2fe;
+  color-scheme: light;
 }
 
 @layer base {
@@ -197,6 +238,17 @@
 @media print {
   body:has(.print-modal) .app-shell {
     display: none !important;
+  }
+  /* The product shell scrolls inside its main area; on paper everything flows. */
+  .app-shell,
+  .app-main {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  .print-panel {
+    background: #fff !important;
   }
   .print-modal,
   .print-panel {
