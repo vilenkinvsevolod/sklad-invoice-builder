@@ -2,6 +2,7 @@ import { ArrowLeft, Check, Pencil, Printer } from 'lucide-react'
 import { useEffect, useReducer, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/Dialog'
+import { FitInput } from '@/components/ui/Input'
 import type { InvoiceTemplate } from '@/domain/template'
 import { templateReducer } from '@/domain/templateReducer'
 import { cn } from '@/lib/cn'
@@ -80,12 +81,12 @@ export function EditorPage({ saved, isNew, onSave, onBack }: EditorPageProps) {
         <label className="group flex min-w-0 flex-1 items-center gap-2">
           <Pencil className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           <span className="sr-only">Template name</span>
-          <input
+          {/* No outline: the pencil says it is editable, the field stays a heading. */}
+          <FitInput
             value={draft.name}
-            maxLength={80}
-            onChange={(e) => dispatch({ type: 'rename', name: e.target.value })}
+            onValueChange={(name) => dispatch({ type: 'rename', name })}
             placeholder="Untitled template"
-            className="h-9 w-full max-w-[480px] min-w-0 rounded-lg border border-transparent px-2 text-lg font-medium hover:border-border focus:border-primary focus:outline-none"
+            className="h-9 max-w-[480px] min-w-0 rounded-none border-0 bg-transparent px-0 text-lg font-medium focus-visible:outline-none"
           />
         </label>
         <span

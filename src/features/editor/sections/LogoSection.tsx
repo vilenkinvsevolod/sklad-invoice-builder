@@ -39,26 +39,33 @@ export function LogoSection({ template, dispatch, expanded, onExpandedChange }: 
     >
       <input ref={fileRef} type="file" accept={ACCEPT.join(',')} className="hidden" onChange={onFile} />
       {src ? (
-        <div className="flex items-center gap-3">
-          <div className="flex h-16 w-32 items-center justify-center rounded-[var(--radius-control)] border border-border bg-background p-2">
+        <div className="flex flex-col gap-2">
+          {/* The logo is shown wide, the way it sits on the sheet; actions go underneath. */}
+          <div className="flex h-24 items-center justify-center rounded-[var(--radius-control)] border border-border bg-background p-3">
             <img src={src} alt="Uploaded logo" className="max-h-full max-w-full object-contain" />
           </div>
-          <Button onClick={() => fileRef.current?.click()}>
-            <Upload />
-            Replace
-          </Button>
-          <Button variant="ghost" size="icon" aria-label="Remove logo" title="Remove logo" className="text-destructive" onClick={() => dispatch({ type: 'setLogo', src: null })}>
-            <Trash2 />
-          </Button>
+          <div className="flex gap-2">
+            <Button className="flex-1" onClick={() => fileRef.current?.click()}>
+              <Upload />
+              Replace
+            </Button>
+            <Button variant="destructive-outline" className="flex-1" onClick={() => dispatch({ type: 'setLogo', src: null })}>
+              <Trash2 />
+              Remove
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">PNG, JPG, SVG or WEBP, horizontal, up to 1 MB</p>
         </div>
       ) : (
         <button
           type="button"
           onClick={() => fileRef.current?.click()}
-          className="flex flex-col items-center gap-2 rounded-[var(--radius-control)] border border-dashed border-primary/50 bg-background px-4 py-5 text-center hover:bg-sky-50"
+          className="flex h-24 flex-col items-center justify-center gap-1.5 rounded-[var(--radius-control)] border border-dashed border-primary/50 bg-background px-4 text-center transition-colors duration-150 ease-snappy hover:bg-sky-50 active:scale-[0.99]"
         >
-          <ImagePlus className="size-5 text-primary" />
-          <span className="font-medium text-primary">Upload logo</span>
+          <span className="flex items-center gap-2 font-medium text-primary">
+            <ImagePlus className="size-4" />
+            Upload logo
+          </span>
           <span className="text-xs text-muted-foreground">PNG, JPG, SVG or WEBP, horizontal, up to 1 MB</span>
         </button>
       )}

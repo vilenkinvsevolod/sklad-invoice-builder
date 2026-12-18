@@ -1,9 +1,21 @@
 import { Lock, Sigma } from 'lucide-react'
 import { Checkbox } from '@/components/ui/Checkbox'
-import { Input } from '@/components/ui/Input'
-import { TOTAL_META } from '@/domain/template'
+import { FitInput } from '@/components/ui/Input'
+import { TOTAL_META, type TotalKey } from '@/domain/template'
+import type { WidthLimit } from '@/lib/textFit'
+import { PRINT_LIMITS } from '../../preview/sheet'
 import { GroupLabel, SectionShell } from '../SectionShell'
 import type { SectionProps } from './types'
+
+/** Room each caption gets in the 320px totals block, with what is printed after it. */
+const LIMIT: Record<TotalKey, WidthLimit> = {
+  subtotal: PRINT_LIMITS.subtotalLabel,
+  discount: PRINT_LIMITS.totalLabel,
+  vat: PRINT_LIMITS.vatLabel,
+  shipping: PRINT_LIMITS.totalLabel,
+  insurance: PRINT_LIMITS.totalLabel,
+  grandTotal: PRINT_LIMITS.grandTotalLabel,
+}
 
 /** Requirement 8: any total can be removed except the grand total. */
 export function TotalsSection({ template, dispatch, expanded, onExpandedChange }: SectionProps) {
@@ -37,12 +49,13 @@ export function TotalsSection({ template, dispatch, expanded, onExpandedChange }
                   onCheckedChange={(v) => dispatch({ type: 'toggleTotal', key: total.key, visible: v })}
                 />
               )}
-              <Input
+              <FitInput
                 aria-label={`Caption of ${meta.defaultLabel}`}
                 value={total.label}
                 placeholder={meta.defaultLabel}
                 disabled={!total.visible}
-                onChange={(e) => dispatch({ type: 'renameTotal', key: total.key, label: e.target.value })}
+                printLimit={LIMIT[total.key]}
+                onValueChange={(label) => dispatch({ type: 'renameTotal', key: total.key, label })}
                 className="h-8 rounded-lg"
               />
             </li>

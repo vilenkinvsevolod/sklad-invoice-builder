@@ -17,10 +17,11 @@ import { CSS } from '@dnd-kit/utilities'
 import { EyeOff, GripVertical, Plus, RotateCcw, Table2 } from 'lucide-react'
 import type { Dispatch } from 'react'
 import { Button } from '@/components/ui/Button'
-import { Field, Input } from '@/components/ui/Input'
+import { Field, FitInput } from '@/components/ui/Input'
 import { COLUMN_META, type ColumnConfig } from '@/domain/template'
 import type { TemplateAction } from '@/domain/templateReducer'
 import { cn } from '@/lib/cn'
+import { PRINT_LIMITS } from '../../preview/sheet'
 import { GroupLabel, SectionShell } from '../SectionShell'
 import type { SectionProps } from './types'
 
@@ -50,18 +51,24 @@ export function ColumnsSection({ template, dispatch, expanded, onExpandedChange 
       onExpandedChange={onExpandedChange}
     >
       <Field label="Heading above the table" htmlFor="tpl-title">
-        <Input
+        <FitInput
           id="tpl-title"
           value={template.title}
           placeholder="Invoice"
-          onChange={(e) => dispatch({ type: 'setTitle', title: e.target.value })}
+          printLimit={PRINT_LIMITS.heading}
+          onValueChange={(title) => dispatch({ type: 'setTitle', title })}
         />
       </Field>
 
       <div className="flex flex-col gap-1">
-        <div className="flex items-center justify-between">
-          <GroupLabel>Columns on the invoice · drag to reorder, click a name to rename</GroupLabel>
-          <Button size="sm" variant="ghost" className="-mr-2 text-muted-foreground" onClick={() => dispatch({ type: 'resetColumns' })}>
+        <div className="flex justify-end">
+          <Button
+            size="sm"
+            variant="ghost"
+            className="-mr-2 text-muted-foreground"
+            title="Restore default columns, their order and names"
+            onClick={() => dispatch({ type: 'resetColumns' })}
+          >
             <RotateCcw />
             Reset
           </Button>
@@ -138,23 +145,24 @@ function SortableColumn({ column, dispatch, canHide }: SortableColumnProps) {
         <label htmlFor={inputId} className="sr-only">
           Header of column {meta.defaultLabel}
         </label>
-        <Input
+        <FitInput
           id={inputId}
           value={column.label}
           placeholder={meta.defaultLabel}
-          onChange={(e) => dispatch({ type: 'renameColumn', key: column.key, label: e.target.value })}
-          className={cn('h-8 rounded-lg border-transparent pr-24 hover:border-border', meta.vat && 'pr-28')}
+          onValueChange={(label) => dispatch({ type: 'renameColumn', key: column.key, label })}
+          className={cn('h-8 rounded-lg border-transparent hover:border-border', meta.vat && 'pr-12')}
         />
-        <span className="pointer-events-none absolute top-1/2 right-3 flex -translate-y-1/2 items-center gap-1.5 text-xs text-muted-foreground">
-          {renamed && <span title={`Default: ${meta.defaultLabel}`}>{meta.defaultLabel}</span>}
-          {meta.vat && <VatTag />}
-        </span>
+        {meta.vat && (
+          <span className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2">
+            <VatTag />
+          </span>
+        )}
       </div>
       {renamed && (
         <Button
           size="icon-sm"
           variant="ghost"
-          title="Restore default name"
+          title={`Restore “${meta.defaultLabel}”`}
           aria-label={`Restore default name of ${meta.defaultLabel}`}
           onClick={() => dispatch({ type: 'renameColumn', key: column.key, label: meta.defaultLabel })}
         >

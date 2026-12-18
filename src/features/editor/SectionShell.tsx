@@ -31,7 +31,7 @@ export function SectionShell({
   const hidden = visible === false
 
   return (
-    <section className={cn('border-b border-border', expanded && 'bg-accent')}>
+    <section className={cn('border-b border-border transition-colors duration-200 ease-snappy', expanded && 'bg-accent')}>
       <div className="flex items-center gap-3 px-4 py-3">
         <button
           type="button"
@@ -55,14 +55,22 @@ export function SectionShell({
           onClick={() => onExpandedChange(!expanded)}
           className="flex size-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"
         >
-          <ChevronDown className={cn('size-4 transition-transform', expanded && 'rotate-180')} />
+          <ChevronDown className={cn('size-4 transition-transform duration-200 ease-snappy', expanded && 'rotate-180')} />
         </button>
       </div>
-      {expanded && (
-        <div id={contentId} className={cn('flex flex-col gap-4 px-4 pt-1 pb-5', hidden && 'opacity-60')}>
-          {children}
+      {/* Height animates through grid rows 0fr → 1fr; collapsed content stays out of the tab order. */}
+      <div
+        id={contentId}
+        inert={!expanded}
+        className={cn(
+          'grid transition-[grid-template-rows,opacity] duration-250 ease-snappy',
+          expanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
+        )}
+      >
+        <div className="min-h-0 overflow-hidden">
+          <div className={cn('flex flex-col gap-4 px-4 pt-1 pb-5', hidden && 'opacity-60')}>{children}</div>
         </div>
-      )}
+      </div>
     </section>
   )
 }
