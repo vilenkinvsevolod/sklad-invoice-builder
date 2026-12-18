@@ -33,6 +33,14 @@
 
   /* 36px controls use a 12px radius (product rule). */
   --radius-control: 12px;
+
+  /*
+   * Motion, after Emil Kowalski: strong ease-out for things entering or reacting to the
+   * user, short durations (150–250 ms), ease-in-out only for on-screen movement.
+   */
+  --ease-snappy: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-move: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 @layer base {
@@ -51,17 +59,111 @@
   }
 }
 
-/* ---------- Print: only the invoice sheet, at A4 ---------- */
+/* ---------- Motion ---------- */
+
+/* Native <dialog>: fade + slight scale in, faster out; the backdrop fades with it. */
+.dialog-pop {
+  opacity: 0;
+  transform: scale(0.96);
+  transition:
+    opacity 150ms var(--ease-snappy),
+    transform 150ms var(--ease-snappy),
+    overlay 150ms allow-discrete,
+    display 150ms allow-discrete;
+}
+.dialog-pop[open] {
+  opacity: 1;
+  transform: none;
+  transition-duration: 200ms;
+}
+@starting-style {
+  .dialog-pop[open] {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+.dialog-pop::backdrop {
+  background: rgb(0 0 0 / 0);
+  backdrop-filter: blur(0);
+  transition:
+    background 200ms var(--ease-snappy),
+    backdrop-filter 200ms var(--ease-snappy),
+    overlay 200ms allow-discrete,
+    display 200ms allow-discrete;
+}
+.dialog-pop[open]::backdrop {
+  background: rgb(0 0 0 / 0.2);
+  backdrop-filter: blur(4px);
+}
+@starting-style {
+  .dialog-pop[open]::backdrop {
+    background: rgb(0 0 0 / 0);
+    backdrop-filter: blur(0);
+  }
+}
+
+/* Popovers and modals driven by usePresence(): data-state="open" | "closed". */
+.pop {
+  transition:
+    opacity 150ms var(--ease-snappy),
+    transform 150ms var(--ease-snappy);
+}
+.pop[data-state='open'] {
+  transition-duration: 200ms;
+}
+.pop[data-state='closed'] {
+  opacity: 0;
+  transform: scale(0.96);
+}
+@starting-style {
+  .pop[data-state='open'] {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+.fade {
+  transition: opacity 200ms var(--ease-snappy), backdrop-filter 200ms var(--ease-snappy);
+}
+.fade[data-state='closed'] {
+  opacity: 0;
+}
+@starting-style {
+  .fade[data-state='open'] {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  .dialog-pop,
+  .dialog-pop::backdrop {
+    transition-duration: 1ms !important;
+    animation-duration: 1ms !important;
+  }
+}
+
+/* ---------- Print: only the A4 pages, no browser header or footer ---------- */
+
+/* A zero page margin leaves the browser no room for its date, URL and title lines. */
 @page {
   size: A4;
-  margin: 12mm 0;
+  margin: 0;
 }
 
 @media print {
+  html,
+  body,
+  #root {
+    height: auto !important;
+  }
   body {
     background: #fff;
   }
-  .no-print {
+  .no-print,
+  .invoice-measure {
     display: none !important;
   }
   .print-root {
@@ -76,21 +178,34 @@
     width: auto !important;
     height: auto !important;
   }
+  .print-stack {
+    gap: 0 !important;
+  }
   .invoice-sheet {
     box-shadow: none !important;
-    margin: 0 !important;
-    min-height: 0 !important;
-    padding-top: 0 !important;
-    padding-bottom: 0 !important;
+    break-after: page;
+  }
+  .invoice-sheet:last-of-type {
+    break-after: auto;
   }
   .invoice-sheet [data-block] {
-    outline: none !important;
     background: transparent !important;
   }
-  .invoice-sheet thead {
-    display: table-header-group;
+}
+
+/* Printing from the print dialog: only the dialog's pages, without the page behind it. */
+@media print {
+  body:has(.print-modal) .app-shell {
+    display: none !important;
   }
-  .invoice-sheet tr {
-    break-inside: avoid;
+  .print-modal,
+  .print-panel {
+    position: static !important;
+    inset: auto !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    opacity: 1 !important;
+    transform: none !important;
   }
 }
