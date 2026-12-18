@@ -106,7 +106,8 @@ export const PAYMENT_FIELD_DEFAULT_LABEL: Record<PaymentField, string> = {
   swift: 'SWIFT/BIC',
 }
 
-export type VatDisplay = 'rate' | 'code'
+/** Rate "21%", code from the VAT reference "A", or both "A 21%". */
+export type VatDisplay = 'rate' | 'code' | 'both'
 
 export interface InvoiceTemplate {
   version: typeof TEMPLATE_VERSION
@@ -153,7 +154,7 @@ export interface InvoiceTemplate {
   columns: ColumnConfig[]
   /** Product names wrap to full length; otherwise they stay on one line and are cut with "…". */
   fullProductNames: boolean
-  /** How VAT is shown in the table and totals: the rate ("21%") or its code from the VAT reference ("A"). */
+  /** How VAT is shown in the VAT column. Totals always print the rate next to a code, so codes are decoded on the sheet. */
   vatDisplay: VatDisplay
   totals: TotalConfig[]
 
