@@ -17,13 +17,20 @@ import { CSS } from '@dnd-kit/utilities'
 import { EyeOff, GripVertical, Plus, RotateCcw, Table2 } from 'lucide-react'
 import type { Dispatch } from 'react'
 import { Button } from '@/components/ui/Button'
+import { Checkbox } from '@/components/ui/Checkbox'
+import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { Field, FitInput } from '@/components/ui/Input'
-import { COLUMN_META, type ColumnConfig } from '@/domain/template'
+import { COLUMN_META, type ColumnConfig, type VatDisplay } from '@/domain/template'
 import type { TemplateAction } from '@/domain/templateReducer'
 import { cn } from '@/lib/cn'
 import { PRINT_LIMITS } from '../../preview/sheet'
 import { GroupLabel, SectionShell } from '../SectionShell'
 import type { SectionProps } from './types'
+
+const VAT_DISPLAY_OPTIONS = [
+  { value: 'rate', label: 'Rate · 21%' },
+  { value: 'code', label: 'Code · A, B, C' },
+] as const satisfies readonly { value: VatDisplay; label: string }[]
 
 /** Requirements 1 and 2: rename columns; add and hide columns, VAT amount included. */
 export function ColumnsSection({ template, dispatch, expanded, onExpandedChange }: SectionProps) {
@@ -82,6 +89,30 @@ export function ColumnsSection({ template, dispatch, expanded, onExpandedChange 
             </ul>
           </SortableContext>
         </DndContext>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <GroupLabel>Display</GroupLabel>
+        <div className="flex flex-col gap-0.5">
+          <Checkbox
+            label="Show full product names"
+            checked={template.fullProductNames}
+            onCheckedChange={(value) => dispatch({ type: 'setFullProductNames', value })}
+          />
+          <p className="pl-6 text-xs text-muted-foreground">Otherwise a name stays on one line and is cut with “…”.</p>
+        </div>
+        <div className="flex flex-col gap-1">
+          <span className="text-[13px] text-muted-foreground">VAT shown as</span>
+          <SegmentedControl
+            aria-label="VAT shown as"
+            value={template.vatDisplay}
+            options={VAT_DISPLAY_OPTIONS}
+            onChange={(value) => dispatch({ type: 'setVatDisplay', value })}
+          />
+          <p className="text-xs text-muted-foreground">
+            Applies to the VAT column and totals. Codes come from the VAT rates reference, e.g. A, B, C, D in Austria.
+          </p>
+        </div>
       </div>
 
       {hidden.length > 0 && (

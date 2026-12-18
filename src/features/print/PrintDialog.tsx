@@ -17,6 +17,7 @@ interface PrintDialogProps {
   templates: InvoiceTemplate[]
   onClose: () => void
   onMakeDefault: (id: string) => void
+  onEditTemplate: (id: string) => void
   onManageTemplates: () => void
 }
 
@@ -24,7 +25,14 @@ interface PrintDialogProps {
  * Print preview over the documents list: almost full screen, blurred background.
  * The chosen template applies to this print only; "Make default" changes what opens next time.
  */
-export function PrintDialog({ document: doc, templates, onClose, onMakeDefault, onManageTemplates }: PrintDialogProps) {
+export function PrintDialog({
+  document: doc,
+  templates,
+  onClose,
+  onMakeDefault,
+  onEditTemplate,
+  onManageTemplates,
+}: PrintDialogProps) {
   const open = doc !== null
   const presence = usePresence(open, 200)
   // Keep showing the last document while the dialog animates out.
@@ -91,6 +99,7 @@ export function PrintDialog({ document: doc, templates, onClose, onMakeDefault, 
               value={template.id}
               onChange={setTemplateId}
               onMakeDefault={onMakeDefault}
+              onEdit={onEditTemplate}
               onManage={onManageTemplates}
             />
             <SegmentedControl aria-label="Zoom" value={zoom} options={ZOOM_OPTIONS} onChange={setZoom} />
