@@ -14,7 +14,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { EyeOff, GripVertical, Plus, RotateCcw, Table2 } from 'lucide-react'
+import { Eye, EyeOff, GripVertical, RotateCcw, Table2 } from 'lucide-react'
 import type { Dispatch } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
@@ -33,10 +33,9 @@ const VAT_DISPLAY_OPTIONS = [
   { value: 'both', label: 'Both · A 21%' },
 ] as const satisfies readonly { value: VatDisplay; label: string }[]
 
-/** Requirements 1 and 2: rename columns; add and hide columns, VAT amount included. */
+/** Requirements 1 and 2: rename columns; show and hide columns, VAT amount included. */
 export function ColumnsSection({ template, dispatch, expanded, onExpandedChange }: SectionProps) {
   const visible = template.columns.filter((c) => c.visible)
-  const hidden = template.columns.filter((c) => !c.visible)
   const lastOne = visible.length === 1
 
   const sensors = useSensors(
@@ -68,6 +67,7 @@ export function ColumnsSection({ template, dispatch, expanded, onExpandedChange 
         />
       </Field>
 
+      {/* One list of all columns: hidden ones stay in place, dimmed, so showing or hiding never moves anything. */}
       <div className="flex flex-col gap-1">
         <div className="flex justify-end">
           <Button
@@ -82,35 +82,15 @@ export function ColumnsSection({ template, dispatch, expanded, onExpandedChange 
           </Button>
         </div>
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-          <SortableContext items={visible.map((c) => c.key)} strategy={verticalListSortingStrategy}>
+          <SortableContext items={template.columns.map((c) => c.key)} strategy={verticalListSortingStrategy}>
             <ul className="flex flex-col gap-1">
-              {visible.map((column) => (
+              {template.columns.map((column) => (
                 <SortableColumn key={column.key} column={column} dispatch={dispatch} canHide={!lastOne} />
               ))}
             </ul>
           </SortableContext>
         </DndContext>
       </div>
-
-      {hidden.length > 0 && (
-        <div className="flex flex-col gap-1">
-          <GroupLabel>Add a column</GroupLabel>
-          <ul className="flex flex-wrap gap-2">
-            {hidden.map((column) => (
-              <li key={column.key}>
-                <Button
-                  size="sm"
-                  title={COLUMN_META[column.key].hint}
-                  onClick={() => dispatch({ type: 'toggleColumn', key: column.key, visible: true })}
-                >
-                  <Plus />
-                  {column.label.trim() || COLUMN_META[column.key].defaultLabel}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
 
       {/* Caption → control is 4px everywhere, as in Field (Figma forms); groups are 16px apart. */}
       <div className="flex flex-col gap-1">
@@ -151,6 +131,7 @@ function SortableColumn({ column, dispatch, canHide }: SortableColumnProps) {
   })
   const renamed = column.label.trim() !== '' && column.label !== meta.defaultLabel
   const inputId = `col-${column.key}`
+  const hidden = !column.visible
 
   return (
     <li
@@ -165,7 +146,10 @@ function SortableColumn({ column, dispatch, canHide }: SortableColumnProps) {
         ref={setActivatorNodeRef}
         type="button"
         aria-label={`Move column ${meta.defaultLabel}`}
-        className="flex h-9 w-7 cursor-grab items-center justify-center text-muted-foreground active:cursor-grabbing"
+        className={cn(
+          'flex h-9 w-7 cursor-grab items-center justify-center text-muted-foreground active:cursor-grabbing',
+          hidden && 'opacity-50',
+        )}
         {...attributes}
         {...listeners}
       >
@@ -179,11 +163,16 @@ function SortableColumn({ column, dispatch, canHide }: SortableColumnProps) {
           id={inputId}
           value={column.label}
           placeholder={meta.defaultLabel}
+          disabled={hidden}
+          title={hidden ? `${meta.hint}. Hidden on the invoice` : meta.hint}
           onValueChange={(label) => dispatch({ type: 'renameColumn', key: column.key, label })}
-          className="h-8 rounded-lg border-transparent hover:border-border"
+          className={cn(
+            'h-8 rounded-lg border-transparent hover:border-border',
+            hidden && 'text-muted-foreground opacity-60 hover:border-transparent disabled:bg-transparent',
+          )}
         />
       </div>
-      {renamed && (
+      {renamed && !hidden && (
         <Button
           size="icon-sm"
           variant="ghost"
@@ -197,12 +186,13 @@ function SortableColumn({ column, dispatch, canHide }: SortableColumnProps) {
       <Button
         size="icon-sm"
         variant="ghost"
-        disabled={!canHide}
-        title={canHide ? 'Hide column' : 'The table needs at least one column'}
-        aria-label={`Hide column ${meta.defaultLabel}`}
-        onClick={() => dispatch({ type: 'toggleColumn', key: column.key, visible: false })}
+        disabled={!hidden && !canHide}
+        title={hidden ? 'Show column' : canHide ? 'Hide column' : 'The table needs at least one column'}
+        aria-label={`${hidden ? 'Show' : 'Hide'} column ${meta.defaultLabel}`}
+        onClick={() => dispatch({ type: 'toggleColumn', key: column.key, visible: hidden })}
+        className={cn(hidden && 'text-muted-foreground')}
       >
-        <EyeOff />
+        {hidden ? <Eye /> : <EyeOff />}
       </Button>
     </li>
   )

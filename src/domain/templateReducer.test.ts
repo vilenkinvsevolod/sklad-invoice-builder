@@ -10,22 +10,29 @@ describe('templateReducer', () => {
     expect(t.columns.find((c) => c.key === 'title')?.label).toBe('Lot description')
   })
 
-  it('adds the VAT amount column in its natural place, before the total', () => {
+  it('lists every column in its natural order, hidden ones included', () => {
+    expect(createDefaultTemplate().columns.map((c) => c.key)).toEqual([
+      'index', 'systemId', 'article', 'lotNumber', 'auctionNumber', 'title',
+      'quantity', 'price', 'discount', 'vatRate', 'vatAmount', 'amount',
+    ])
+  })
+
+  it('shows the VAT amount column in its natural place, before the total', () => {
     const t = templateReducer(createDefaultTemplate(), { type: 'toggleColumn', key: 'vatAmount', visible: true })
     expect(visibleKeys(t).slice(-3)).toEqual(['vatRate', 'vatAmount', 'amount'])
   })
 
-  it('keeps a user-defined order when adding a column', () => {
-    let t = templateReducer(createDefaultTemplate(), { type: 'moveColumn', key: 'amount', toIndex: 0 })
-    t = templateReducer(t, { type: 'toggleColumn', key: 'vatAmount', visible: true })
-    expect(visibleKeys(t)[0]).toBe('amount')
-    expect(visibleKeys(t).at(-1)).toBe('vatAmount')
+  it('never reorders the list when a column is shown or hidden', () => {
+    const before = createDefaultTemplate()
+    let t = templateReducer(before, { type: 'toggleColumn', key: 'discount', visible: true })
+    t = templateReducer(t, { type: 'toggleColumn', key: 'article', visible: false })
+    expect(t.columns.map((c) => c.key)).toEqual(before.columns.map((c) => c.key))
   })
 
-  it('adds a column first when it has no natural neighbour on the left', () => {
-    let t = templateReducer(createDefaultTemplate(), { type: 'toggleColumn', key: 'index', visible: false })
-    t = templateReducer(t, { type: 'toggleColumn', key: 'index', visible: true })
-    expect(visibleKeys(t)[0]).toBe('index')
+  it('shows a moved column where the user put it', () => {
+    let t = templateReducer(createDefaultTemplate(), { type: 'moveColumn', key: 'vatAmount', toIndex: 0 })
+    t = templateReducer(t, { type: 'toggleColumn', key: 'vatAmount', visible: true })
+    expect(visibleKeys(t)[0]).toBe('vatAmount')
   })
 
   it('hides VAT columns', () => {

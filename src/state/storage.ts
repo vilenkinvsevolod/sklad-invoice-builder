@@ -38,12 +38,14 @@ function isTemplate(value: unknown): value is InvoiceTemplate {
  * v1 → v2: product names on one line and VAT as a rate — the behaviour v1 had.
  * v2 → v3: the logo comes from the organization (no uploaded image), "Unit" column removed,
  * "Valid until" row and "VAT on services" total added.
+ * v3 → v4: hidden columns move from the end of the list to their natural place (the editor shows all columns in one list).
  * Any missing field falls back to the default, so partial data never crashes the form.
  */
 function migrate(template: InvoiceTemplate): InvoiceTemplate {
   const defaults = createDefaultTemplate()
+  const before = (template as Partial<InvoiceTemplate>).version ?? 1
   const merged = { ...defaults, ...template, logo: { visible: template.logo?.visible ?? true }, version: TEMPLATE_VERSION as typeof TEMPLATE_VERSION }
-  return normalizeTotals(normalizeColumns(merged))
+  return normalizeTotals(normalizeColumns(merged, before < 4))
 }
 
 /** Data saved before v2 gets the "Full of fields invoice" template that came with v2. */

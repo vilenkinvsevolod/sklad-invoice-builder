@@ -18,7 +18,7 @@ describe('storage', () => {
 
     const first = loadState().templates
     expect(first.map((t) => t.name)).toEqual(['Mine', 'Full of fields invoice'])
-    expect(first[0]).toMatchObject({ version: 3, fullProductNames: false, vatDisplay: 'rate' })
+    expect(first[0]).toMatchObject({ version: 4, fullProductNames: false, vatDisplay: 'rate' })
 
     localStorage.setItem(KEY, JSON.stringify({ templates: first }))
     expect(loadState().templates).toHaveLength(2)
@@ -41,5 +41,21 @@ describe('storage', () => {
     expect(migrated?.totals.map((x) => x.key).slice(-2)).toEqual(['servicesVat', 'grandTotal'])
     expect(migrated?.totals.find((x) => x.key === 'servicesVat')?.visible).toBe(false)
     expect(migrated?.validity).toEqual({ visible: true, label: 'Valid until', days: 10 })
+  })
+
+  it('moves hidden columns of v3 templates from the end to their natural place', () => {
+    const t = createDefaultTemplate({ name: 'v3' })
+    const visible = t.columns.filter((c) => c.visible)
+    const hidden = t.columns.filter((c) => !c.visible)
+    // v3 kept the user's order of visible columns and appended hidden ones.
+    const reordered = [visible[7]!, ...visible.slice(0, 7), ...hidden]
+    localStorage.setItem(KEY, JSON.stringify({ templates: [{ ...t, version: 3, columns: reordered }] }))
+
+    const [migrated] = loadState().templates
+    expect(migrated?.columns.map((c) => c.key)).toEqual([
+      'amount', 'index', 'systemId', 'article', 'lotNumber', 'auctionNumber', 'title',
+      'quantity', 'price', 'discount', 'vatRate', 'vatAmount',
+    ])
+    expect(migrated?.columns.filter((c) => c.visible)).toEqual(reordered.filter((c) => c.visible))
   })
 })
