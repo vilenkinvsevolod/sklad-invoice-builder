@@ -1,6 +1,6 @@
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { addDays, formatDate, parseDate, todayIso } from '@/domain/format'
+import { addDays, formatDate, formatShortDate, parseDate, todayIso } from '@/domain/format'
 import { cn } from '@/lib/cn'
 import { useDismiss } from '@/lib/useDismiss'
 import { usePresence } from '@/lib/usePresence'
@@ -23,7 +23,7 @@ const clampDate = (iso: string, min?: string, max?: string): string =>
   min && iso < min ? min : max && iso > max ? max : iso
 
 /**
- * Date field in the product format dd.mm.yyyy: the date can be typed or picked in the calendar.
+ * Date field in the product format dd.mm.yy (two-digit year, as in every date input of the product): the date can be typed or picked in the calendar.
  * A typed date is applied on Enter or when the field loses focus; an invalid one is reverted.
  */
 export function DateInput({ id, value, onChange, min, max, className }: DateInputProps) {
@@ -72,8 +72,8 @@ export function DateInput({ id, value, onChange, min, max, className }: DateInpu
       <Input
         id={id}
         inputMode="numeric"
-        placeholder="dd.mm.yyyy"
-        value={draft ?? formatDate(value)}
+        placeholder="dd.mm.yy"
+        value={draft ?? formatShortDate(value)}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}
         onKeyDown={(e) => {
