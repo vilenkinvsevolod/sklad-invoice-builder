@@ -115,17 +115,26 @@ export function EditorPage({ saved, isNew, onSave, onBack, backLabel = 'Invoice 
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <aside className="no-print relative w-[400px] shrink-0 overflow-y-auto border-r border-border bg-background" aria-label="Template settings">
-          {SECTIONS.map(({ id, Component }) => (
-            <div key={id} id={`section-${id}`}>
-              <Component
-                template={draft}
-                dispatch={dispatch}
-                expanded={expanded === id}
-                onExpandedChange={(open) => setExpanded(open ? id : null)}
-              />
+        <aside className="no-print relative z-10 w-[400px] shrink-0 border-r border-border bg-background" aria-label="Template settings">
+          {/*
+            The scroll area is as wide as the panel plus its scrollbar, so the bar appears outside the panel,
+            over the edge of the preview, and opening a section never narrows the settings.
+          */}
+          <div className="absolute inset-y-0 left-0 w-max overflow-y-auto overscroll-contain [scrollbar-color:var(--color-border)_transparent]">
+            {/* 400px panel minus its 1px border; relative keeps sr-only labels inside the scroll area. */}
+            <div className="relative w-[399px]">
+              {SECTIONS.map(({ id, Component }) => (
+                <div key={id} id={`section-${id}`}>
+                  <Component
+                    template={draft}
+                    dispatch={dispatch}
+                    expanded={expanded === id}
+                    onExpandedChange={(open) => setExpanded(open ? id : null)}
+                  />
+                </div>
+              ))}
             </div>
-          ))}
+          </div>
         </aside>
         <PreviewPane template={draft} activeBlock={expanded} onBlockClick={openBlock} />
       </div>
