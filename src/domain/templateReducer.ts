@@ -2,6 +2,7 @@ import {
   COLUMN_META,
   TOTAL_META,
   createDefaultTemplate,
+  type ColumnConfig,
   type ColumnKey,
   type ContactField,
   type CounterpartyField,
@@ -97,26 +98,14 @@ export function templateReducer(state: InvoiceTemplate, action: TemplateAction):
         columns: state.columns.map((c) => (c.key === action.key ? { ...c, label: action.label } : c)),
       }
 
-    case 'toggleColumn': {
+    case 'toggleColumn':
       // A table with no columns is meaningless: keep at least one visible.
       if (!action.visible && state.columns.filter((c) => c.visible).length <= 1) return state
-      const column = state.columns.find((c) => c.key === action.key)
-      if (!column) return state
-      if (!action.visible) return { ...state, columns: state.columns.map((c) => (c.key === action.key ? { ...c, visible: false } : c)) }
-      // A column that is added back goes right after its natural neighbour on the left,
-      // e.g. "VAT amount" lands after "VAT" (and so before "Total" in the default order).
-      const order = Object.keys(COLUMN_META) as ColumnKey[]
-      const rank = order.indexOf(action.key)
-      const rest = state.columns.filter((c) => c.key !== action.key)
-      const anchor = rest.reduce((best, c, i) => {
-        if (!c.visible || order.indexOf(c.key) > rank) return best
-        const bestKey = best === -1 ? undefined : rest[best]?.key
-        return bestKey === undefined || order.indexOf(c.key) > order.indexOf(bestKey) ? i : best
-      }, -1)
-      const columns = [...rest]
-      columns.splice(anchor + 1, 0, { ...column, visible: true })
-      return { ...state, columns }
-    }
+      // The column keeps its place in the list: shown or hidden, nothing else moves.
+      return {
+        ...state,
+        columns: state.columns.map((c) => (c.key === action.key ? { ...c, visible: action.visible } : c)),
+      }
 
     case 'moveColumn': {
       const from = state.columns.findIndex((c) => c.key === action.key)
@@ -171,11 +160,36 @@ export function normalizeTotals(template: InvoiceTemplate): InvoiceTemplate {
   return { ...template, totals }
 }
 
-/** Keeps known columns only and appends columns added in newer versions of the app. */
-export function normalizeColumns(template: InvoiceTemplate): InvoiceTemplate {
+const COLUMN_ORDER = Object.keys(COLUMN_META) as ColumnKey[]
+
+/** Inserts a column right after its nearest natural neighbour on the left, e.g. "VAT amount" after "VAT". */
+function insertNaturally(columns: ColumnConfig[], column: ColumnConfig): ColumnConfig[] {
+  const rank = COLUMN_ORDER.indexOf(column.key)
+  let anchor = -1
+  columns.forEach((c, i) => {
+    const r = COLUMN_ORDER.indexOf(c.key)
+    if (r < rank && (anchor === -1 || r > COLUMN_ORDER.indexOf(columns[anchor]!.key))) anchor = i
+  })
+  const next = [...columns]
+  next.splice(anchor + 1, 0, column)
+  return next
+}
+
+/**
+ * Keeps known columns only; columns added in newer versions of the app are inserted, hidden,
+ * at their natural place. With `placeHidden`, hidden columns are moved to their natural place too
+ * (templates saved before v4 kept hidden columns at the end of the list).
+ */
+export function normalizeColumns(template: InvoiceTemplate, placeHidden = false): InvoiceTemplate {
   const known = template.columns.filter((c) => c.key in COLUMN_META)
-  const missing = (Object.keys(COLUMN_META) as ColumnKey[])
-    .filter((key) => !known.some((c) => c.key === key))
-    .map((key) => ({ key, label: COLUMN_META[key].defaultLabel, visible: false }))
-  return { ...template, columns: [...known, ...missing] }
+  const missing = COLUMN_ORDER.filter((key) => !known.some((c) => c.key === key)).map((key) => ({
+    key,
+    label: COLUMN_META[key].defaultLabel,
+    visible: false,
+  }))
+  const fixed = placeHidden ? known.filter((c) => c.visible) : known
+  const toPlace = [...(placeHidden ? known.filter((c) => !c.visible) : []), ...missing].sort(
+    (a, b) => COLUMN_ORDER.indexOf(a.key) - COLUMN_ORDER.indexOf(b.key),
+  )
+  return { ...template, columns: toPlace.reduce(insertNaturally, fixed) }
 }

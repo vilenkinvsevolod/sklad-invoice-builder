@@ -6,7 +6,7 @@
  * add a migration in storage.ts when the shape changes.
  */
 
-export const TEMPLATE_VERSION = 3
+export const TEMPLATE_VERSION = 4
 
 /* ---------- Items table ---------- */
 
@@ -173,13 +173,14 @@ export interface InvoiceTemplate {
 export const createId = (): string =>
   globalThis.crypto?.randomUUID?.() ?? `tpl-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 
+/** All columns in their natural order; hidden ones keep their place, so showing one never reorders the list. */
 export function createDefaultColumns(): ColumnConfig[] {
-  const visible: ColumnKey[] = ['index', 'article', 'lotNumber', 'title', 'quantity', 'price', 'vatRate', 'amount']
   const hidden: ColumnKey[] = ['systemId', 'auctionNumber', 'discount', 'vatAmount']
-  return [
-    ...visible.map((key) => ({ key, label: COLUMN_META[key].defaultLabel, visible: true })),
-    ...hidden.map((key) => ({ key, label: COLUMN_META[key].defaultLabel, visible: false })),
-  ]
+  return (Object.keys(COLUMN_META) as ColumnKey[]).map((key) => ({
+    key,
+    label: COLUMN_META[key].defaultLabel,
+    visible: !hidden.includes(key),
+  }))
 }
 
 export function createDefaultTotals(): TotalConfig[] {
