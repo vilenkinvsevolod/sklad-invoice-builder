@@ -49,8 +49,7 @@ describe('calcTotals', () => {
     const invoice: Invoice = {
       ...SAMPLE_INVOICES.short.invoice,
       pricesIncludeVat: false,
-      shipping: 0,
-      insurance: 0,
+      services: [],
       lines: [line({ price: 100, vatRate: 21 })],
     }
     expect(calcTotals(invoice).grandTotal).toBe(121)
@@ -59,26 +58,27 @@ describe('calcTotals', () => {
   it('never drifts on fractional cents', () => {
     const invoice: Invoice = {
       ...SAMPLE_INVOICES.short.invoice,
-      shipping: 0,
-      insurance: 0,
+      services: [],
       lines: Array.from({ length: 10 }, (_, i) => line({ id: String(i), price: 0.1 })),
     }
     expect(calcTotals(invoice).grandTotal).toBe(1)
   })
 })
 
-describe('services VAT', () => {
+describe('services', () => {
   const base = SAMPLE_INVOICES.short.invoice
 
-  it('extracts VAT from VAT-inclusive shipping and insurance', () => {
-    // 25 + 10 incl. 21% → 6.07 VAT; the total does not change
-    const totals = calcTotals({ ...base, servicesVatRate: 21 })
-    expect(totals.servicesVat).toBe(6.07)
+  it('takes service amounts and VAT from the document without recalculating', () => {
+    // Delivery 25 (VAT 4.34) + insurance 10 (VAT 1.74), prices include VAT: the total does not change
+    const totals = calcTotals(base)
+    expect(totals.services).toBe(35)
+    expect(totals.servicesVat).toBe(6.08)
     expect(totals.grandTotal).toBe(1195)
   })
 
-  it('adds VAT on top of net services', () => {
-    const totals = calcTotals({ ...base, pricesIncludeVat: false, lines: [], servicesVatRate: 20 })
+  it('adds service VAT on top of net prices', () => {
+    const services = [{ id: 's', name: 'Delivery', amount: 35, vatRate: 20, vatAmount: 7 }]
+    const totals = calcTotals({ ...base, pricesIncludeVat: false, lines: [], services })
     expect(totals.servicesVat).toBe(7)
     expect(totals.grandTotal).toBe(42)
   })
