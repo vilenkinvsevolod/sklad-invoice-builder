@@ -18,7 +18,7 @@ describe('storage', () => {
 
     const first = loadState().templates
     expect(first.map((t) => t.name)).toEqual(['Mine', 'Full of fields invoice'])
-    expect(first[0]).toMatchObject({ version: 4, fullProductNames: false, vatDisplay: 'rate' })
+    expect(first[0]).toMatchObject({ version: 5, fullProductNames: false, vatDisplay: 'rate' })
 
     localStorage.setItem(KEY, JSON.stringify({ templates: first }))
     expect(loadState().templates).toHaveLength(2)
@@ -41,6 +41,25 @@ describe('storage', () => {
     expect(migrated?.totals.map((x) => x.key).slice(-2)).toEqual(['servicesVat', 'grandTotal'])
     expect(migrated?.totals.find((x) => x.key === 'servicesVat')?.visible).toBe(false)
     expect(migrated?.validity).toEqual({ visible: true, label: 'Valid until', days: 10 })
+  })
+
+  it('turns the fixed shipping and insurance rows of v4 into one services row', () => {
+    const t = createDefaultTemplate({ name: 'v4' })
+    const totals = [
+      { key: 'subtotal', label: 'Subtotal', visible: true },
+      { key: 'vat', label: 'VAT', visible: true },
+      { key: 'shipping', label: 'Delivery', visible: false },
+      { key: 'insurance', label: 'Insurance', visible: true },
+      { key: 'servicesVat', label: 'VAT on services', visible: false },
+      { key: 'grandTotal', label: 'Total', visible: true },
+    ]
+    localStorage.setItem(KEY, JSON.stringify({ templates: [{ ...t, version: 4, totals, servicesDisplay: undefined }] }))
+
+    const [migrated] = loadState().templates
+    // The services row takes the place of the old rows; "Discount", missing in this data, is added hidden before the total.
+    expect(migrated?.totals.map((x) => x.key)).toEqual(['subtotal', 'vat', 'services', 'servicesVat', 'discount', 'grandTotal'])
+    expect(migrated?.totals.find((x) => x.key === 'services')).toEqual({ key: 'services', label: 'Services', visible: true })
+    expect(migrated?.servicesDisplay).toBe('itemized')
   })
 
   it('moves hidden columns of v3 templates from the end to their natural place', () => {
