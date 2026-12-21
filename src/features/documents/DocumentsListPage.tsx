@@ -368,7 +368,7 @@ function RowCheck({ label, checked, onChange }: { label: string; checked: boolea
       className="flex size-4 items-center justify-center rounded-[4px] border border-muted-foreground/40 bg-background data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground"
     >
       <CheckboxPrimitive.Indicator>
-        {checked === 'indeterminate' ? <Minus className="size-3" strokeWidth={3} /> : <Check className="size-3" strokeWidth={3} />}
+        {checked === 'indeterminate' ? <Minus className="size-3" /> : <Check className="size-3" />}
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
   )

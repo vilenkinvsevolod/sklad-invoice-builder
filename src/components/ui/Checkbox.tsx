@@ -27,7 +27,7 @@ export function Checkbox({ checked, onCheckedChange, label, disabled, className 
         )}
       >
         <CheckboxPrimitive.Indicator>
-          <Check className="size-3" strokeWidth={3} />
+          <Check className="size-3" />
         </CheckboxPrimitive.Indicator>
       </CheckboxPrimitive.Root>
       <label htmlFor={id} className={cn('cursor-pointer select-none', disabled && 'cursor-not-allowed opacity-60')}>
