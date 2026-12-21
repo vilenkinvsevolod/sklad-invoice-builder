@@ -19,7 +19,7 @@ import {
 } from 'lucide-react'
 import { Fragment, useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { calcLine, calcTotals } from '@/domain/calc'
-import { formatDate, formatMoney, formatPercent, formatQuantity } from '@/domain/format'
+import { formatDate, formatMoney, formatPercent, formatQuantity, formatShortDate } from '@/domain/format'
 import type { DocumentStatus, PaymentStatus, SalesDocument } from '@/domain/sampleDocuments'
 import { cn } from '@/lib/cn'
 import { useDismiss } from '@/lib/useDismiss'
@@ -106,7 +106,7 @@ const COLUMNS: Column[] = [
     sortable: true,
     render: (d) => {
       const [date = '', time = ''] = d.modified.split(' ')
-      return `${formatDate(date)} ${time}`
+      return `${formatShortDate(date)} ${time}`
     },
   },
   { key: 'responsible', label: 'Responsible', width: 120, render: (d) => d.responsible },
