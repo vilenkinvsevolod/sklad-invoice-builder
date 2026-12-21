@@ -6,7 +6,7 @@
  * add a migration in storage.ts when the shape changes.
  */
 
-export const TEMPLATE_VERSION = 4
+export const TEMPLATE_VERSION = 5
 
 /* ---------- Items table ---------- */
 
@@ -58,7 +58,7 @@ export const COLUMN_META: Record<ColumnKey, ColumnMeta> = {
 
 /* ---------- Totals ---------- */
 
-export type TotalKey = 'subtotal' | 'discount' | 'vat' | 'shipping' | 'insurance' | 'servicesVat' | 'grandTotal'
+export type TotalKey = 'subtotal' | 'discount' | 'vat' | 'services' | 'servicesVat' | 'grandTotal'
 
 export interface TotalConfig {
   key: TotalKey
@@ -70,9 +70,8 @@ export const TOTAL_META: Record<TotalKey, { defaultLabel: string; hint: string; 
   subtotal: { defaultLabel: 'Subtotal', hint: 'Sum of all lines before discount' },
   discount: { defaultLabel: 'Discount', hint: 'Sum of line discounts' },
   vat: { defaultLabel: 'VAT', hint: 'One row per VAT rate, e.g. “VAT 21%”' },
-  shipping: { defaultLabel: 'Shipping costs', hint: 'Delivery and handling' },
-  insurance: { defaultLabel: 'Insurance', hint: 'Shipment insurance' },
-  servicesVat: { defaultLabel: 'VAT on services', hint: 'VAT included in shipping and insurance' },
+  services: { defaultLabel: 'Services', hint: 'Services of the document: each under its own name, or one row' },
+  servicesVat: { defaultLabel: 'VAT on services', hint: 'VAT of the document’s services' },
   grandTotal: { defaultLabel: 'Total', hint: 'Always shown on the invoice', locked: true },
 }
 
@@ -105,7 +104,10 @@ export const PAYMENT_FIELD_DEFAULT_LABEL: Record<PaymentField, string> = {
   swift: 'SWIFT/BIC',
 }
 
-/** Rate "21%", code from the VAT reference "A", or both "A 21%". */
+/** Services in the totals: one row per service under its name, or one row with their sum. */
+export type ServicesDisplay = 'itemized' | 'single'
+
+/** Rate "21%", synonym from References → VAT "A", or both "A 21%". */
 export type VatDisplay = 'rate' | 'code' | 'both'
 
 export interface InvoiceTemplate {
@@ -162,6 +164,7 @@ export interface InvoiceTemplate {
   /** How VAT is shown in the VAT column. Totals always print the rate next to a code, so codes are decoded on the sheet. */
   vatDisplay: VatDisplay
   totals: TotalConfig[]
+  servicesDisplay: ServicesDisplay
 
   note: {
     visible: boolean
@@ -184,7 +187,7 @@ export function createDefaultColumns(): ColumnConfig[] {
 }
 
 export function createDefaultTotals(): TotalConfig[] {
-  const order: TotalKey[] = ['subtotal', 'discount', 'vat', 'shipping', 'insurance', 'servicesVat', 'grandTotal']
+  const order: TotalKey[] = ['subtotal', 'discount', 'vat', 'services', 'servicesVat', 'grandTotal']
   const hidden: TotalKey[] = ['discount', 'servicesVat']
   return order.map((key) => ({ key, label: TOTAL_META[key].defaultLabel, visible: !hidden.includes(key) }))
 }
@@ -224,6 +227,7 @@ export function createDefaultTemplate(overrides: Partial<InvoiceTemplate> = {}):
     fullProductNames: false,
     vatDisplay: 'rate',
     totals: createDefaultTotals(),
+    servicesDisplay: 'itemized',
     note: { visible: true, text: 'Payment is due within 10 days. Thank you!' },
     ...overrides,
   }
