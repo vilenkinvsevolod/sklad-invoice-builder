@@ -58,7 +58,7 @@ describe('templateReducer', () => {
 
   it('hides any other total', () => {
     let t = createDefaultTemplate()
-    for (const key of ['subtotal', 'vat', 'shipping', 'insurance'] as const) {
+    for (const key of ['subtotal', 'vat', 'services'] as const) {
       t = templateReducer(t, { type: 'toggleTotal', key, visible: false })
     }
     expect(t.totals.filter((x) => x.visible).map((x) => x.key)).toEqual(['grandTotal'])
