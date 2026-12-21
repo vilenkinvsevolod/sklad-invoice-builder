@@ -9,6 +9,7 @@ import {
   type InvoiceTemplate,
   type PaymentField,
   type TotalKey,
+  type ServicesDisplay,
   type VatDisplay,
 } from './template'
 
@@ -35,6 +36,7 @@ export type TemplateAction =
   | { type: 'resetColumns' }
   | { type: 'setFullProductNames'; value: boolean }
   | { type: 'setVatDisplay'; value: VatDisplay }
+  | { type: 'setServicesDisplay'; value: ServicesDisplay }
   | { type: 'renameTotal'; key: TotalKey; label: string }
   | { type: 'toggleTotal'; key: TotalKey; visible: boolean }
   | { type: 'setNote'; text: string }
@@ -125,6 +127,9 @@ export function templateReducer(state: InvoiceTemplate, action: TemplateAction):
 
     case 'setVatDisplay':
       return { ...state, vatDisplay: action.value }
+
+    case 'setServicesDisplay':
+      return { ...state, servicesDisplay: action.value }
 
     case 'renameTotal':
       return { ...state, totals: state.totals.map((t) => (t.key === action.key ? { ...t, label: action.label } : t)) }
