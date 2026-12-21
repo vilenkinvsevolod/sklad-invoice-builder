@@ -75,7 +75,7 @@ export function SectionShell({
         )}
       >
         <div className="min-h-0 overflow-hidden">
-          <div className={cn('flex flex-col gap-4 px-4 pt-1 pb-5', hidden && 'opacity-60')}>{children}</div>
+          <div className={cn('flex flex-col gap-2 px-4 pt-1 pb-5', hidden && 'opacity-60')}>{children}</div>
         </div>
       </div>
       )}
