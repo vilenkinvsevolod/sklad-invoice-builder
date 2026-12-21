@@ -6,6 +6,12 @@ const FIELD =
   'w-full border border-border bg-background px-3 text-foreground placeholder:text-muted-foreground ' +
   'transition-colors duration-150 ease-snappy hover:border-muted-foreground/40 focus:border-primary focus:outline-none disabled:bg-muted'
 
+/**
+ * Text that is edited in place, like the template name: no box, no background, the caret shows it is editable.
+ * Used for captions inside list rows (columns, totals, payment fields).
+ */
+export const INLINE_FIELD = 'rounded-none border-0 bg-transparent px-0 focus-visible:outline-none disabled:bg-transparent'
+
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input(
   { className, ...props },
   ref,

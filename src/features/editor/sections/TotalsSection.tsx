@@ -1,6 +1,7 @@
 import { Lock, Sigma } from 'lucide-react'
 import { Checkbox } from '@/components/ui/Checkbox'
-import { FitInput } from '@/components/ui/Input'
+import { FitInput, INLINE_FIELD } from '@/components/ui/Input'
+import { cn } from '@/lib/cn'
 import { TOTAL_META, type TotalKey } from '@/domain/template'
 import type { WidthLimit } from '@/lib/textFit'
 import { PRINT_LIMITS } from '../../preview/sheet'
@@ -53,7 +54,7 @@ export function TotalsSection({ template, dispatch, expanded, onExpandedChange }
                 disabled={!total.visible}
                 printLimit={LIMIT[total.key]}
                 onValueChange={(label) => dispatch({ type: 'renameTotal', key: total.key, label })}
-                className="h-8 rounded-lg"
+                className={cn(INLINE_FIELD, 'h-8 disabled:text-muted-foreground')}
               />
             </li>
           )

@@ -2,7 +2,7 @@ import { ArrowLeft, Check, Pencil, Printer } from 'lucide-react'
 import { useEffect, useReducer, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/Dialog'
-import { FitInput } from '@/components/ui/Input'
+import { FitInput, INLINE_FIELD } from '@/components/ui/Input'
 import type { InvoiceTemplate } from '@/domain/template'
 import { templateReducer } from '@/domain/templateReducer'
 import { cn } from '@/lib/cn'
@@ -96,7 +96,7 @@ export function EditorPage({ saved, isNew, onSave, onBack, backLabel = 'Invoice 
             value={draft.name}
             onValueChange={(name) => dispatch({ type: 'rename', name })}
             placeholder="Untitled template"
-            className="h-9 max-w-[480px] min-w-0 rounded-none border-0 bg-transparent px-0 text-lg font-medium focus-visible:outline-none"
+            className={cn(INLINE_FIELD, 'h-9 max-w-[480px] min-w-0 text-lg font-medium')}
           />
         </label>
         <span
