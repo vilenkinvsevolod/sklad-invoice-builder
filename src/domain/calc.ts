@@ -44,13 +44,17 @@ export interface InvoiceTotals {
   /** VAT per rate, ascending by rate. Only rates that appear on the invoice. */
   vat: VatBucket[]
   vatTotal: number
-  shipping: number
-  insurance: number
-  /** VAT on services (shipping and insurance) at `servicesVatRate`. */
+  /** Sum of the document's services, as the backend gave them. */
+  services: number
+  /** VAT of the document's services, as the backend gave it. */
   servicesVat: number
   grandTotal: number
 }
 
+/**
+ * Stand-in for the totals the backend returns with the document: the prototype has no backend,
+ * so goods are summed here. Services are only added up, never recalculated.
+ */
 export function calcTotals(invoice: Invoice): InvoiceTotals {
   let grossCents = 0
   let discountCents = 0
@@ -69,21 +73,18 @@ export function calcTotals(invoice: Invoice): InvoiceTotals {
     .sort(([a], [b]) => a - b)
     .map(([rate, cents]) => ({ rate, amount: fromCents(cents) }))
   const vatCents = [...vatByRate.values()].reduce((sum, cents) => sum + cents, 0)
-  const extrasCents = toCents(invoice.shipping) + toCents(invoice.insurance)
-  const rate = invoice.servicesVatRate / 100
-  const servicesVatCents = invoice.pricesIncludeVat
-    ? extrasCents - Math.round(extrasCents / (1 + rate))
-    : Math.round(extrasCents * rate)
+  // Services are not recalculated: their amounts and VAT are taken from the document.
+  const servicesCents = invoice.services.reduce((sum, s) => sum + toCents(s.amount), 0)
+  const servicesVatCents = invoice.services.reduce((sum, s) => sum + toCents(s.vatAmount), 0)
   const grandCents =
-    amountCents + extrasCents + (invoice.pricesIncludeVat ? 0 : vatCents + servicesVatCents)
+    amountCents + servicesCents + (invoice.pricesIncludeVat ? 0 : vatCents + servicesVatCents)
 
   return {
     subtotal: fromCents(grossCents),
     discount: fromCents(discountCents),
     vat,
     vatTotal: fromCents(vatCents),
-    shipping: invoice.shipping,
-    insurance: invoice.insurance,
+    services: fromCents(servicesCents),
     servicesVat: fromCents(servicesVatCents),
     grandTotal: fromCents(grandCents),
   }
