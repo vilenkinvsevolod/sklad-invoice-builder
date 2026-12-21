@@ -20,11 +20,22 @@ export function formatPercent(value: number): string {
   return `${Number.isInteger(value) ? value : value.toFixed(1)}%`
 }
 
-/** Product rule: dates are always dd.mm.yyyy. "2025-12-06" → "06.12.2025". */
+/**
+ * Product rule for dates:
+ * - a date alone is dd.mm.yyyy — "2025-12-06" → "06.12.2025" (formatDate);
+ * - a date with a time, and a date in an input field, is dd.mm.yy — "06.12.25 22:30:55" (formatShortDate).
+ */
 export function formatDate(iso: string): string {
   const [y, m, d] = iso.split('-')
   if (!y || !m || !d) return iso
   return `${d}.${m}.${y}`
+}
+
+/** "2025-12-06" → "06.12.25": next to a time and in date inputs. */
+export function formatShortDate(iso: string): string {
+  const [y, m, d] = iso.split('-')
+  if (!y || !m || !d) return iso
+  return `${d}.${m}.${y.slice(-2)}`
 }
 
 /** "2025-12-06" + 10 days → "2025-12-16" (calendar days, no time zone shifts). */
@@ -46,13 +57,14 @@ export function todayIso(now = new Date()): string {
 }
 
 /**
- * Typed date → ISO: “20.12.2026” (also with / or -, one-digit day and month) → “2026-12-20”.
- * Null when the text is not a real calendar date, e.g. 31.02.2026.
+ * Typed date → ISO: “20.12.26” or “20.12.2026” (also with / or -, one-digit day and month) → “2026-12-20”.
+ * A two-digit year means 20yy. Null when the text is not a real calendar date, e.g. 31.02.26.
  */
 export function parseDate(text: string): string | null {
-  const match = text.trim().match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/)
+  const match = text.trim().match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2}|\d{4})$/)
   if (!match) return null
-  const [, d = '', m = '', y = ''] = match
+  const [, d = '', m = '', yy = ''] = match
+  const y = yy.length === 2 ? `20${yy}` : yy
   const iso = `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`
   const date = new Date(`${iso}T00:00:00Z`)
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === iso ? iso : null
