@@ -444,15 +444,20 @@ function Totals({ ctx }: { ctx: DocContext }) {
                 value={formatMoney(v.amount)}
               />
             ))
-          case 'shipping':
-            return <TotalRow key={t.key} label={label} value={formatMoney(totals.shipping)} />
-          case 'insurance':
-            return <TotalRow key={t.key} label={label} value={formatMoney(totals.insurance)} />
+          case 'services':
+            // A document without services prints no service rows.
+            if (invoice.services.length === 0) return null
+            return template.servicesDisplay === 'single' ? (
+              <TotalRow key={t.key} label={label} value={formatMoney(totals.services)} />
+            ) : (
+              invoice.services.map((s) => <TotalRow key={`service-${s.id}`} label={s.name} value={formatMoney(s.amount)} />)
+            )
           case 'servicesVat':
+            if (invoice.services.length === 0) return null
             return (
               <TotalRow
                 key={t.key}
-                label={`${label} ${vatTotalMark(invoice.servicesVatRate, ctx)}${invoice.pricesIncludeVat ? ' (incl.)' : ''}`}
+                label={`${label}${invoice.pricesIncludeVat ? ' (incl.)' : ''}`}
                 value={formatMoney(totals.servicesVat)}
               />
             )
@@ -499,7 +504,7 @@ function Payment({ ctx }: { ctx: DocContext }) {
   )
 }
 
-/** VAT in the table as the template shows it: "21%", "A" or "A 21%". Without a code the rate is printed. */
+/** VAT in the table as the template shows it: "21%", "A" or "A 21%". A rate without a synonym is printed as a percentage. */
 function vatMark(rate: number, ctx: DocContext): string {
   const code = ctx.invoice.vatCodes[rate]
   const percent = formatPercent(rate)
@@ -507,7 +512,7 @@ function vatMark(rate: number, ctx: DocContext): string {
   return ctx.template.vatDisplay === 'code' ? code : `${code} ${percent}`
 }
 
-/** Totals decode the letters: "VAT A 21%" whenever codes are printed in the table. */
+/** Totals decode the synonyms: "VAT A 21%" whenever synonyms are printed in the table. */
 function vatTotalMark(rate: number, ctx: DocContext): string {
   const code = ctx.invoice.vatCodes[rate]
   const percent = formatPercent(rate)
