@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, daysBetween, formatDate, formatMoney, formatPercent, parseDate, todayIso } from './format'
+import { addDays, daysBetween, formatDate, formatMoney, formatPercent, formatShortDate, parseDate, todayIso } from './format'
 
 describe('format', () => {
   it('groups thousands with a no-break space and keeps two decimals', () => {
@@ -10,6 +10,7 @@ describe('format', () => {
 
   it('prints dates as dd.mm.yyyy', () => {
     expect(formatDate('2025-12-06')).toBe('06.12.2025')
+    expect(formatShortDate('2025-12-06')).toBe('06.12.25')
   })
 
   it('prints percents without trailing zeros', () => {
@@ -37,6 +38,7 @@ describe('daysBetween', () => {
 describe('parseDate', () => {
   it('reads dd.mm.yyyy and its variants', () => {
     expect(parseDate('20.12.2026')).toBe('2026-12-20')
+    expect(parseDate('20.12.26')).toBe('2026-12-20')
     expect(parseDate(' 2/1/2027 ')).toBe('2027-01-02')
     expect(parseDate('05-03-2027')).toBe('2027-03-05')
   })
@@ -44,7 +46,6 @@ describe('parseDate', () => {
   it('rejects text that is not a real date', () => {
     expect(parseDate('31.02.2026')).toBeNull()
     expect(parseDate('2026-12-20')).toBeNull()
-    expect(parseDate('20.12.26')).toBeNull()
     expect(parseDate('')).toBeNull()
   })
 })
