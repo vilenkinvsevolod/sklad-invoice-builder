@@ -48,6 +48,20 @@ export interface InvoiceLine {
   vatRate: number
 }
 
+/**
+ * A row of the document's "Services" table (References → Services: delivery, expertise…).
+ * Amount and VAT come from the backend as they are; the print form never recalculates them.
+ */
+export interface InvoiceService {
+  id: string
+  name: string
+  /** Amount of the service in the document, includes VAT when `pricesIncludeVat` is true. */
+  amount: number
+  /** 0–100. */
+  vatRate: number
+  vatAmount: number
+}
+
 export interface Invoice {
   number: string
   /** ISO date, yyyy-mm-dd. */
@@ -62,12 +76,10 @@ export interface Invoice {
   bank: BankDetails
   lines: InvoiceLine[]
   /**
-   * Codes of VAT rates from the organization's VAT reference, by rate,
-   * e.g. Austria marks rates with letters: { 20: 'A', 10: 'B', 13: 'C', 0: 'D' }.
+   * Synonyms of VAT rates from References → VAT, by rate, e.g. { 20: 'A', 10: 'B', 0: 'D' }.
+   * The synonym is optional: a rate without one is printed as a percentage.
    */
   vatCodes: Record<number, string>
-  shipping: number
-  insurance: number
-  /** VAT rate of the services (shipping, insurance); their prices follow `pricesIncludeVat`. */
-  servicesVatRate: number
+  /** Services of the document, in the document's order. */
+  services: InvoiceService[]
 }
