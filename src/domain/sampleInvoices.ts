@@ -1,6 +1,5 @@
-import type { Invoice, InvoiceLine } from './invoice'
+import type { Invoice, InvoiceLine, InvoiceService } from './invoice'
 import { addDays, todayIso } from './format'
-import { assignVatCodes } from './vatCodes'
 
 /**
  * Sample documents for the preview. Data mirrors the Figma print form
@@ -110,6 +109,15 @@ function line(
   }
 }
 
+/** The document's "Services" table, amounts and VAT as the backend returns them (prices include VAT). */
+const services: InvoiceService[] = [
+  { id: 'svc-1', name: 'Delivery', amount: 25, vatRate: 21, vatAmount: 4.34 },
+  { id: 'svc-2', name: 'Shipment insurance', amount: 10, vatRate: 21, vatAmount: 1.74 },
+]
+
+/** Synonyms from References → VAT: 0% has none, so it is printed as a percentage. */
+const vatCodes: Record<number, string> = { 21: 'A', 10: 'B' }
+
 /** Issued today, so "Valid until" on the sheet matches the date in the editor. */
 const today = todayIso()
 
@@ -122,23 +130,16 @@ const base = {
   customer,
   warehouse,
   bank,
-  shipping: 25,
-  insurance: 10,
-  servicesVatRate: 21,
+  services,
+  vatCodes,
 }
 
-const shortInvoice = { ...base, number: 'ESP00000002', lines: shortLines }
-const longInvoice = { ...base, number: 'ESP00000003', lines: longLines }
-
-/** Codes of the document's rates, as the VAT reference would give them (Spain: no legal letters, so A, B…). */
-const withVatCodes = (invoice: Omit<Invoice, 'vatCodes'>): Invoice => ({
-  ...invoice,
-  vatCodes: assignVatCodes(invoice.lines.map((l) => l.vatRate)),
-})
+const shortInvoice: Invoice = { ...base, number: 'ESP00000002', lines: shortLines }
+const longInvoice: Invoice = { ...base, number: 'ESP00000003', lines: longLines }
 
 export const SAMPLE_INVOICES = {
-  short: { label: '4 items', invoice: withVatCodes(shortInvoice) },
-  long: { label: '28 items', invoice: withVatCodes(longInvoice) },
+  short: { label: '4 items', invoice: shortInvoice },
+  long: { label: '28 items', invoice: longInvoice },
 } as const
 
 export type SampleKey = keyof typeof SAMPLE_INVOICES
