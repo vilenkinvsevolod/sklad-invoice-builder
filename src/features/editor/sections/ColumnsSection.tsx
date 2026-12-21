@@ -19,7 +19,7 @@ import type { Dispatch } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
-import { Field, FitInput } from '@/components/ui/Input'
+import { Field, FitInput, INLINE_FIELD } from '@/components/ui/Input'
 import { COLUMN_META, type ColumnConfig, type VatDisplay } from '@/domain/template'
 import type { TemplateAction } from '@/domain/templateReducer'
 import { cn } from '@/lib/cn'
@@ -167,8 +167,9 @@ function SortableColumn({ column, dispatch, canHide }: SortableColumnProps) {
           title={hidden ? `${meta.hint}. Hidden on the invoice` : meta.hint}
           onValueChange={(label) => dispatch({ type: 'renameColumn', key: column.key, label })}
           className={cn(
-            'h-8 rounded-lg border-transparent hover:border-border',
-            hidden && 'text-muted-foreground opacity-60 hover:border-transparent disabled:bg-transparent',
+            INLINE_FIELD,
+            'h-8',
+            hidden && 'text-muted-foreground opacity-60',
           )}
         />
       </div>

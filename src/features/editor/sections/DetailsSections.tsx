@@ -1,7 +1,8 @@
 import { ArrowRightLeft, CalendarClock, Contact, CreditCard, StickyNote, UserRound, Warehouse } from 'lucide-react'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { DateInput } from '@/components/ui/DateInput'
-import { Field, FitInput, Input, Textarea } from '@/components/ui/Input'
+import { Field, FitInput, INLINE_FIELD, Input, Textarea } from '@/components/ui/Input'
+import { cn } from '@/lib/cn'
 import {
   CONTACT_FIELD_LABEL,
   COUNTERPARTY_FIELD_LABEL,
@@ -208,7 +209,7 @@ export function PaymentSection({ template, dispatch, expanded, onExpandedChange 
                 disabled={!fields[field].visible}
                 printLimit={PRINT_LIMITS.paymentLabel}
                 onValueChange={(v) => dispatch({ type: 'setPaymentFieldLabel', field, label: v })}
-                className="h-8 rounded-lg"
+                className={cn(INLINE_FIELD, 'h-8 disabled:text-muted-foreground')}
               />
             </li>
           ))}
