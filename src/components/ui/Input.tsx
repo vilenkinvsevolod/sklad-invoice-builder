@@ -8,7 +8,7 @@ const FIELD =
 
 /**
  * Text that is edited in place, like the template name: no box, no background, the caret shows it is editable.
- * Used for captions inside list rows (columns, totals, payment fields).
+ * For text that sits inside a row that already has its own box (column names), where a field box would nest.
  */
 export const INLINE_FIELD = 'rounded-none border-0 bg-transparent px-0 focus-visible:outline-none disabled:bg-transparent'
 
