@@ -1,5 +1,5 @@
 import { Bell, CalendarDays, ChevronDown, Headphones, Moon, Sun } from 'lucide-react'
-import { useCallback, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 import { useDismiss } from '@/lib/useDismiss'
 import { usePresence } from '@/lib/usePresence'
@@ -41,7 +41,11 @@ export function AppShell({ children, onSalesInvoices }: AppShellProps) {
           <Logo className="h-9 w-[30px]" />
         </button>
 
-        <nav aria-label="Main" className="flex min-w-0 flex-1 items-center justify-center gap-1 px-4">
+        {/* On narrow screens the menu scrolls sideways instead of running under the logo and the actions. */}
+        <nav
+          aria-label="Main"
+          className="flex min-w-0 flex-1 items-center justify-center-safe gap-1 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
           {MENU.map((entry) => (
             <MenuEntry key={entry.label} entry={entry} onSalesInvoices={onSalesInvoices} />
           ))}
@@ -104,9 +108,26 @@ function MenuEntry({ entry, onSalesInvoices }: { entry: (typeof MENU)[number]; o
   const ref = useRef<HTMLDivElement>(null)
   const close = useCallback(() => setOpen(false), [])
   useDismiss(ref, open, close)
+  // The menu is fixed-positioned so the scrollable nav doesn't clip it.
+  const [anchor, setAnchor] = useState<{ top: number; left: number } | null>(null)
+  useLayoutEffect(() => {
+    if (!open) return
+    const place = () => {
+      const r = ref.current?.getBoundingClientRect()
+      if (r) setAnchor({ top: r.bottom + 4, left: r.left })
+    }
+    place()
+    const nav = ref.current?.closest('nav')
+    nav?.addEventListener('scroll', close)
+    window.addEventListener('resize', close)
+    return () => {
+      nav?.removeEventListener('scroll', close)
+      window.removeEventListener('resize', close)
+    }
+  }, [open, close])
   const current = entry.label === 'Sales'
 
-  const base = 'inline-flex h-9 items-center gap-1 rounded-lg px-4 text-sm transition-colors duration-150'
+  const base = 'inline-flex h-9 shrink-0 items-center gap-1 rounded-lg px-3 text-sm whitespace-nowrap transition-colors duration-150 xl:px-4'
   const look = current ? 'bg-accent font-medium text-brand' : 'text-foreground hover:bg-muted'
 
   if (!entry.items) {
@@ -118,7 +139,7 @@ function MenuEntry({ entry, onSalesInvoices }: { entry: (typeof MENU)[number]; o
   }
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="relative shrink-0">
       <button
         type="button"
         aria-haspopup="menu"
@@ -134,7 +155,8 @@ function MenuEntry({ entry, onSalesInvoices }: { entry: (typeof MENU)[number]; o
         <div
           role="menu"
           data-state={presence.state}
-          className="pop absolute top-full left-0 z-40 mt-1 min-w-44 origin-top-left rounded-xl border border-border bg-popover p-1 shadow-lg"
+          style={anchor ?? undefined}
+          className="pop fixed z-40 min-w-44 origin-top-left rounded-xl border border-border bg-popover p-1 shadow-lg"
         >
           {entry.items.map((item) => {
             const live = entry.label === 'Sales' && item === 'Sales invoice'
