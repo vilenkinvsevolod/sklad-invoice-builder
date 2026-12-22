@@ -13,6 +13,7 @@ describe('hash routes', () => {
       { name: 'documents' },
       { name: 'templates' },
       { name: 'new' },
+      { name: 'new', from: 'documents' },
       { name: 'editor', templateId: 'a b/c' },
       { name: 'editor', templateId: 'abc', from: 'documents' },
     ]
