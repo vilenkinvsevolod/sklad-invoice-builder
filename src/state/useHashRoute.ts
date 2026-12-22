@@ -9,15 +9,16 @@ export type Route =
   | { name: 'templates' }
   /** `from: 'documents'` — opened from the print dialog; going back returns to the documents list. */
   | { name: 'editor'; templateId: string; from?: 'documents' }
-  | { name: 'new' }
+  /** `from: 'documents'` — created from the print dialog; going back returns to the documents list. */
+  | { name: 'new'; from?: 'documents' }
 
 export function parseHash(hash: string): Route {
   const [path = '', query = ''] = hash.replace(/^#\/?/, '').split('?')
   const [section, id] = path.split('/')
   if (section !== 'templates') return { name: 'documents' }
-  if (id === 'new') return { name: 'new' }
+  const fromDocuments = new URLSearchParams(query).get('from') === 'documents'
+  if (id === 'new') return { name: 'new', ...(fromDocuments && { from: 'documents' as const }) }
   if (id) {
-    const fromDocuments = new URLSearchParams(query).get('from') === 'documents'
     return { name: 'editor', templateId: decodeURIComponent(id), ...(fromDocuments && { from: 'documents' as const }) }
   }
   return { name: 'templates' }
@@ -30,7 +31,7 @@ export function routeToHash(route: Route): string {
     case 'templates':
       return '#/templates'
     case 'new':
-      return '#/templates/new'
+      return `#/templates/new${route.from ? `?from=${route.from}` : ''}`
     case 'editor':
       return `#/templates/${encodeURIComponent(route.templateId)}${route.from ? `?from=${route.from}` : ''}`
   }
