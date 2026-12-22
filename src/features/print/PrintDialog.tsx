@@ -18,6 +18,7 @@ interface PrintDialogProps {
   onClose: () => void
   onMakeDefault: (id: string) => void
   onEditTemplate: (id: string) => void
+  onCreateTemplate: () => void
   onManageTemplates: () => void
 }
 
@@ -31,6 +32,7 @@ export function PrintDialog({
   onClose,
   onMakeDefault,
   onEditTemplate,
+  onCreateTemplate,
   onManageTemplates,
 }: PrintDialogProps) {
   const open = doc !== null
@@ -100,6 +102,7 @@ export function PrintDialog({
               onChange={setTemplateId}
               onMakeDefault={onMakeDefault}
               onEdit={onEditTemplate}
+              onCreate={onCreateTemplate}
               onManage={onManageTemplates}
             />
             <SegmentedControl aria-label="Zoom" value={zoom} options={ZOOM_OPTIONS} onChange={setZoom} />
