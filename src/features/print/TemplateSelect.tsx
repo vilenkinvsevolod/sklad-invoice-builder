@@ -1,5 +1,5 @@
-import { Check, ChevronDown, Pencil, Settings2, Star } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { Check, ChevronDown, Pencil, Plus, SlidersHorizontal, Star } from 'lucide-react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { InvoiceTemplate } from '@/domain/template'
 import { cn } from '@/lib/cn'
 import { usePresence } from '@/lib/usePresence'
@@ -12,11 +12,13 @@ interface TemplateSelectProps {
   onMakeDefault: (id: string) => void
   /** Opens the template in the editor. */
   onEdit: (id: string) => void
+  /** Opens the editor with a new template, without going through the templates page. */
+  onCreate: () => void
   onManage: () => void
 }
 
 /** Template picker for printing: each row can be made the default without leaving the list. */
-export function TemplateSelect({ templates, value, onChange, onMakeDefault, onEdit, onManage }: TemplateSelectProps) {
+export function TemplateSelect({ templates, value, onChange, onMakeDefault, onEdit, onCreate, onManage }: TemplateSelectProps) {
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -136,19 +138,37 @@ export function TemplateSelect({ templates, value, onChange, onMakeDefault, onEd
             ))}
           </ul>
           <div className="my-1 h-px bg-border" />
-          <button
-            type="button"
+          <MenuAction
+            icon={<Plus />}
+            label="Create new template"
+            onClick={() => {
+              setOpen(false)
+              onCreate()
+            }}
+          />
+          <MenuAction
+            icon={<SlidersHorizontal />}
+            label="Manage templates"
             onClick={() => {
               setOpen(false)
               onManage()
             }}
-            className="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left text-muted-foreground transition-colors duration-100 hover:bg-muted hover:text-foreground"
-          >
-            <Settings2 className="size-4" />
-            Manage templates
-          </button>
+          />
         </div>
       )}
     </div>
+  )
+}
+
+function MenuAction({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex h-10 w-full items-center gap-2 rounded-lg px-2 text-left text-muted-foreground transition-colors duration-100 hover:bg-muted hover:text-foreground [&_svg]:size-4"
+    >
+      {icon}
+      {label}
+    </button>
   )
 }
