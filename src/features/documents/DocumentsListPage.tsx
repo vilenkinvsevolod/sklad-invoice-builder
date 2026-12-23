@@ -503,19 +503,20 @@ function DocumentLines({ doc }: { doc: SalesDocument }) {
   // grey may merge with white, so the tray also carries shape cues that don't depend on colour:
   // the table is indented under the document number and a line runs down from the row's chevron.
   return (
-    <div className="relative flex flex-col gap-2 rounded-b-[11px] border-t border-border bg-muted py-2 pr-2 pl-[76px]">
+    <div className="relative rounded-b-[11px] border-t border-border bg-muted py-2 pr-2 pl-[76px]">
       <span aria-hidden className="absolute top-0 bottom-2 left-[53px] w-0.5 rounded-full bg-border-strong" />
-      <div>
-        <TrayTabs
-          value={tab}
-          onChange={setTab}
-          options={[
-            { value: 'products', label: 'Products', count: lines.length },
-            { value: 'services', label: 'Services', count: services.length },
-          ]}
-        />
-      </div>
       <div className="max-w-[1040px] overflow-hidden rounded-[8px] border border-border bg-card">
+        {/* Tabs sit on the white card, not on the grey tray, so they don't blend into it. */}
+        <div className="border-b border-border p-2">
+          <TrayTabs
+            value={tab}
+            onChange={setTab}
+            options={[
+              { value: 'products', label: 'Products', count: lines.length },
+              { value: 'services', label: 'Services', count: services.length },
+            ]}
+          />
+        </div>
         {tab === 'products' ? (
           <table className="w-full table-fixed text-sm">
             <colgroup>
@@ -605,7 +606,7 @@ function TrayTabs({
   options: { value: LinesTab; label: string; count: number }[]
 }) {
   return (
-    <div role="tablist" aria-label="Document lines" className="inline-flex h-9 items-center gap-1 rounded-[var(--radius-control)] border border-border bg-muted p-1">
+    <div role="tablist" aria-label="Document lines" className="inline-flex h-9 items-center gap-1 rounded-[var(--radius-control)] bg-muted p-1">
       {options.map((o) => {
         const active = o.value === value
         return (
