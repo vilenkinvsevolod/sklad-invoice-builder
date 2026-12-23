@@ -495,9 +495,12 @@ function RowMenu({ doc, onPrint }: { doc: SalesDocument; onPrint: (doc: SalesDoc
 function DocumentLines({ doc }: { doc: SalesDocument }) {
   const { lines, pricesIncludeVat } = doc.invoice
   // Products sit in a grey "tray" under the document row: where the tray ends, the document ends,
-  // so several opened documents in a row still read as separate.
+  // so several opened documents in a row still read as separate. On weak light-theme monitors the
+  // grey may merge with white, so the tray also carries shape cues that don't depend on colour:
+  // the table is indented under the document number and a line runs down from the row's chevron.
   return (
-    <div className="rounded-b-[11px] border-t border-border bg-muted p-2">
+    <div className="relative rounded-b-[11px] border-t border-border bg-muted py-2 pr-2 pl-[76px]">
+      <span aria-hidden className="absolute top-0 bottom-2 left-[53px] w-0.5 rounded-full bg-border-strong" />
       <div className="max-w-[1040px] overflow-hidden rounded-[8px] border border-border bg-card">
         <table className="w-full table-fixed text-sm">
           <colgroup>
