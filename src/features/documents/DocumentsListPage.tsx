@@ -254,42 +254,45 @@ export function DocumentsListPage({ documents, onPrint }: DocumentsListPageProps
             const open = expanded.has(d.id)
             return (
               <div key={d.id} role="rowgroup" className="rounded-[12px] border border-border bg-card">
-                <div
-                  role="row"
-                  className={cn(
-                    'group flex h-9 items-center bg-card transition-colors duration-150 hover:bg-page',
-                    // An opened document keeps its row in view while its products scroll under it.
-                    // It draws its own top and side border over the group's, so it still looks whole once the group scrolls away.
-                    open
-                      ? 'sticky top-10 z-10 -mx-px -mt-px rounded-t-[12px] border border-b-0 border-border shadow-[0_1px_0_var(--color-border)]'
-                      : 'rounded-[11px]',
-                  )}
-                >
-                  <Cell width={36} className="justify-center">
-                    <RowCheck label={`Select ${d.invoice.number}`} checked={selected.has(d.id)} onChange={() => setSelected((s) => toggle(s, d.id))} />
-                  </Cell>
-                  <Cell width={36} className="justify-center">
-                    <button
-                      type="button"
-                      aria-expanded={open}
-                      aria-label={`${open ? 'Hide' : 'Show'} products of ${d.invoice.number}`}
-                      onClick={() => setExpanded((s) => toggle(s, d.id))}
-                      className="flex size-6 items-center justify-center rounded-md hover:bg-muted"
-                    >
-                      <ChevronDown className={cn('size-4 transition-transform duration-200 ease-snappy', open && 'rotate-180')} />
-                    </button>
-                  </Cell>
-                  {COLUMNS.map((c) => (
-                    <Cell key={c.key} width={c.width} role="cell" className={cn(c.align === 'right' && 'justify-end pr-3')}>
-                      {c.render(d)}
+                {/* An opened document keeps its row in view while its products scroll under it. The sticky wrapper is
+                    page-coloured and square, so the tray scrolling underneath never shows through the row's rounded corners;
+                    the row draws its own top and side border over the group's, so it still looks whole once the group scrolls away. */}
+                <div className={cn(open && 'sticky top-10 z-10 -mx-px -mt-px bg-page')}>
+                  <div
+                    role="row"
+                    className={cn(
+                      'group flex h-9 items-center bg-card transition-colors duration-150 hover:bg-page',
+                      open
+                        ? 'rounded-t-[12px] border border-b-0 border-border shadow-[0_1px_0_var(--color-border)]'
+                        : 'rounded-[11px]',
+                    )}
+                  >
+                    <Cell width={36} className="justify-center">
+                      <RowCheck label={`Select ${d.invoice.number}`} checked={selected.has(d.id)} onChange={() => setSelected((s) => toggle(s, d.id))} />
                     </Cell>
-                  ))}
-                  <div className="flex-1" />
-                  <RowActions doc={d} onPrint={onPrint} className="hidden pr-2 @min-[1640px]:flex" />
-                  {/* Stays in view when the list scrolls sideways on narrow screens. */}
-                  <Cell width={36} className="sticky right-0 justify-center rounded-r-[11px] bg-card transition-colors duration-150 group-hover:bg-page @min-[1640px]:hidden">
-                    <RowMenu doc={d} onPrint={onPrint} />
-                  </Cell>
+                    <Cell width={36} className="justify-center">
+                      <button
+                        type="button"
+                        aria-expanded={open}
+                        aria-label={`${open ? 'Hide' : 'Show'} products of ${d.invoice.number}`}
+                        onClick={() => setExpanded((s) => toggle(s, d.id))}
+                        className="flex size-6 items-center justify-center rounded-md hover:bg-muted"
+                      >
+                        <ChevronDown className={cn('size-4 transition-transform duration-200 ease-snappy', open && 'rotate-180')} />
+                      </button>
+                    </Cell>
+                    {COLUMNS.map((c) => (
+                      <Cell key={c.key} width={c.width} role="cell" className={cn(c.align === 'right' && 'justify-end pr-3')}>
+                        {c.render(d)}
+                      </Cell>
+                    ))}
+                    <div className="flex-1" />
+                    <RowActions doc={d} onPrint={onPrint} className="hidden pr-2 @min-[1640px]:flex" />
+                    {/* Stays in view when the list scrolls sideways on narrow screens. */}
+                    <Cell width={36} className="sticky right-0 justify-center rounded-r-[11px] bg-card transition-colors duration-150 group-hover:bg-page @min-[1640px]:hidden">
+                      <RowMenu doc={d} onPrint={onPrint} />
+                    </Cell>
+                  </div>
                 </div>
                 {open && <DocumentLines doc={d} />}
               </div>
