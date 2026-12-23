@@ -142,6 +142,7 @@ export function DocumentsListPage({ documents, onPrint }: DocumentsListPageProps
   const selectedShown = shown.filter((d) => selected.has(d.id))
   const allChecked = shown.length > 0 && selectedShown.length === shown.length
   const printTarget = selectedShown.length === 1 ? selectedShown[0] : undefined
+  const allOpen = shown.length > 0 && shown.every((d) => expanded.has(d.id))
 
   return (
     <div className="flex min-w-0 flex-col gap-2 p-5">
@@ -213,7 +214,19 @@ export function DocumentsListPage({ documents, onPrint }: DocumentsListPageProps
                 onChange={() => setSelected(allChecked ? new Set() : new Set(shown.map((d) => d.id)))}
               />
             </Cell>
-            <Cell width={36} />
+            <Cell width={36} className="justify-center">
+              <button
+                type="button"
+                aria-expanded={allOpen}
+                aria-label={allOpen ? 'Hide products of all documents' : 'Show products of all documents'}
+                title={allOpen ? 'Collapse all' : 'Expand all'}
+                onClick={() => setExpanded(allOpen ? new Set() : new Set(shown.map((d) => d.id)))}
+                disabled={shown.length === 0}
+                className="flex size-6 items-center justify-center rounded-md hover:bg-background disabled:opacity-50"
+              >
+                <ChevronDown className={cn('size-4 transition-transform duration-200 ease-snappy', allOpen && 'rotate-180')} />
+              </button>
+            </Cell>
             {COLUMNS.map((c) => (
               <Cell key={c.key} width={c.width} role="columnheader" className={cn('border-r border-border pr-0', c.align === 'right' && 'justify-end')}>
                 <span className={cn('min-w-0 truncate', c.align === 'right' && 'order-2 pr-2')}>{c.label}</span>
@@ -472,34 +485,49 @@ function RowMenu({ doc, onPrint }: { doc: SalesDocument; onPrint: (doc: SalesDoc
 /** Products of the document, shown under its row (the row's chevron). */
 function DocumentLines({ doc }: { doc: SalesDocument }) {
   const { lines, pricesIncludeVat } = doc.invoice
+  // Products sit in a grey "tray" under the document row: where the tray ends, the document ends,
+  // so several opened documents in a row still read as separate.
   return (
-    <div className="rounded-b-[11px] border-t border-border bg-page/60 px-[72px] py-2">
-      <table className="w-full max-w-[960px] text-[13px]">
-        <thead className="text-muted-foreground">
-          <tr>
-            <th className="py-1 pr-4 text-left font-normal">Article</th>
-            <th className="py-1 pr-4 text-left font-normal">Title</th>
-            <th className="py-1 pr-4 text-right font-normal">Qty</th>
-            <th className="py-1 pr-4 text-right font-normal">Price</th>
-            <th className="py-1 pr-4 text-right font-normal">VAT</th>
-            <th className="py-1 text-right font-normal">Amount</th>
-          </tr>
-        </thead>
-        <tbody>
-          {lines.map((l) => (
-            <Fragment key={l.id}>
-              <tr className="border-t border-border/60">
-                <td className="py-1 pr-4">{l.article}</td>
-                <td className="py-1 pr-4">{l.title}</td>
-                <td className="py-1 pr-4 text-right">{formatQuantity(l.quantity)}</td>
-                <td className="py-1 pr-4 text-right whitespace-nowrap">{formatMoney(l.price)}</td>
-                <td className="py-1 pr-4 text-right">{formatPercent(l.vatRate)}</td>
-                <td className="py-1 text-right whitespace-nowrap">{formatMoney(calcLine(l, pricesIncludeVat).amount)}</td>
-              </tr>
-            </Fragment>
-          ))}
-        </tbody>
-      </table>
+    <div className="rounded-b-[11px] border-t border-border bg-muted p-2">
+      <div className="max-w-[1040px] overflow-hidden rounded-[8px] border border-border bg-card">
+        <table className="w-full table-fixed text-sm">
+          <colgroup>
+            <col className="w-12" />
+            <col className="w-32" />
+            <col />
+            <col className="w-20" />
+            <col className="w-32" />
+            <col className="w-20" />
+            <col className="w-36" />
+          </colgroup>
+          <thead className="text-muted-foreground">
+            <tr className="h-9">
+              <th className="w-12 px-3 text-left font-normal">№</th>
+              <th className="px-3 text-left font-normal">Article</th>
+              <th className="px-3 text-left font-normal">Title</th>
+              <th className="px-3 text-right font-normal">Qty</th>
+              <th className="px-3 text-right font-normal">Price</th>
+              <th className="px-3 text-right font-normal">VAT</th>
+              <th className="px-3 text-right font-normal">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {lines.map((l, i) => (
+              <Fragment key={l.id}>
+                <tr className="h-9 border-t border-border">
+                  <td className="px-3 text-muted-foreground">{i + 1}</td>
+                  <td className="px-3">{l.article}</td>
+                  <td className="truncate px-3" title={l.title}>{l.title}</td>
+                  <td className="px-3 text-right">{formatQuantity(l.quantity)}</td>
+                  <td className="px-3 text-right whitespace-nowrap">{formatMoney(l.price)}</td>
+                  <td className="px-3 text-right">{formatPercent(l.vatRate)}</td>
+                  <td className="px-3 text-right whitespace-nowrap">{formatMoney(calcLine(l, pricesIncludeVat).amount)}</td>
+                </tr>
+              </Fragment>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }
