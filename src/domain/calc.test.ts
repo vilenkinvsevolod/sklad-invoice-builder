@@ -77,7 +77,7 @@ describe('services', () => {
   })
 
   it('adds service VAT on top of net prices', () => {
-    const services = [{ id: 's', name: 'Delivery', amount: 35, vatRate: 20, vatAmount: 7 }]
+    const services = [{ id: 's', systemId: 'SRV-1', article: '', name: 'Delivery', quantity: 1, price: 35, amount: 35, vatRate: 20, vatAmount: 7 }]
     const totals = calcTotals({ ...base, pricesIncludeVat: false, lines: [], services })
     expect(totals.servicesVat).toBe(7)
     expect(totals.grandTotal).toBe(42)
