@@ -54,7 +54,13 @@ export interface InvoiceLine {
  */
 export interface InvoiceService {
   id: string
+  /** System ID from References → Services, e.g. SRV-00004. */
+  systemId: string
+  article: string
   name: string
+  quantity: number
+  /** Unit price, as the backend gave it. */
+  price: number
   /** Amount of the service in the document, includes VAT when `pricesIncludeVat` is true. */
   amount: number
   /** 0–100. */
