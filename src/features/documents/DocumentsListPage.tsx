@@ -526,6 +526,13 @@ function DocumentLines({ doc }: { doc: SalesDocument }) {
   const { lines, services, pricesIncludeVat } = doc.invoice
   // Products and services switch with tabs, as in the document editor. "All" opens first: every position at once.
   const [tab, setTab] = useState<LinesTab>('all')
+  // Rows as in the live product: products first, services below them; numbering runs on in "All".
+  const productRows = lines.map((l): PositionRow => {
+    const a = calcLine(l, pricesIncludeVat)
+    return { ...l, kind: 'product', vatAmount: a.vatAmount, amount: a.amount }
+  })
+  const serviceRows = services.map((sv): PositionRow => ({ ...sv, kind: 'service', title: sv.name }))
+  const rows = tab === 'products' ? productRows : tab === 'services' ? serviceRows : [...productRows, ...serviceRows]
   // Products sit in a grey "tray" under the document row: where the tray ends, the document ends,
   // so several opened documents in a row still read as separate. On weak light-theme monitors the
   // grey may merge with white, so the tray also carries shape cues that don't depend on colour:
@@ -533,7 +540,9 @@ function DocumentLines({ doc }: { doc: SalesDocument }) {
   return (
     <div className="relative rounded-b-[11px] border-t border-border bg-muted py-2 pr-2 pl-[76px]">
       <span aria-hidden className="absolute top-0 bottom-2 left-[53px] w-0.5 rounded-full bg-border-strong" />
-      <div className="max-w-[1040px] overflow-hidden rounded-[8px] border border-border bg-card">
+      {/* The list may be wider than the screen and scroll sideways; the card takes the visible width of the list
+          (100cqw minus the tray's paddings) and stays put while the document columns scroll, so its table is always whole. */}
+      <div className="sticky left-[76px] w-[calc(100cqw-84px)] overflow-hidden rounded-[8px] border border-border bg-card">
         {/* Tabs sit on the white card, not on the grey tray, so they don't blend into it. */}
         <div className="border-b border-border p-2">
           <TrayTabs
@@ -546,97 +555,130 @@ function DocumentLines({ doc }: { doc: SalesDocument }) {
             ]}
           />
         </div>
-        {tab !== 'services' ? (
-          // "All" uses the products table: a service has no article, quantity or price, so those cells get a dash,
-          // and its name goes into the title column. Services come after the products, numbering runs on.
-          <table className="w-full table-fixed text-sm">
-            <colgroup>
-              <col className="w-12" />
-              <col className="w-32" />
-              <col />
-              <col className="w-20" />
-              <col className="w-32" />
-              <col className="w-20" />
-              <col className="w-36" />
-            </colgroup>
-            <thead className="text-muted-foreground">
-              <tr className="h-9">
-                <th className="px-3 text-left font-normal">№</th>
-                <th className="px-3 text-left font-normal">Article</th>
-                <th className="px-3 text-left font-normal">Title</th>
-                <th className="px-3 text-right font-normal">Qty</th>
-                <th className="px-3 text-right font-normal">Price</th>
-                <th className="px-3 text-right font-normal">VAT</th>
-                <th className="px-3 text-right font-normal">Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              {lines.map((l, i) => (
-                <tr key={l.id} className="h-9 border-t border-border">
-                  <td className="px-3 text-muted-foreground">{i + 1}</td>
-                  <td className="px-3">{l.article}</td>
-                  <td className="truncate px-3" title={l.title}>
-                    {l.title}
-                  </td>
-                  <td className="px-3 text-right">{formatQuantity(l.quantity)}</td>
-                  <td className="px-3 text-right whitespace-nowrap">{formatMoney(l.price)}</td>
-                  <td className="px-3 text-right">{formatPercent(l.vatRate)}</td>
-                  <td className="px-3 text-right whitespace-nowrap">{formatMoney(calcLine(l, pricesIncludeVat).amount)}</td>
-                </tr>
-              ))}
-              {tab === 'all' &&
-                services.map((sv, i) => (
-                  <tr key={sv.id} className="h-9 border-t border-border">
-                    <td className="px-3 text-muted-foreground">{lines.length + i + 1}</td>
-                    <td className="px-3 text-muted-foreground">—</td>
-                    <td className="truncate px-3" title={sv.name}>
-                      {sv.name}
-                    </td>
-                    <td className="px-3 text-right text-muted-foreground">—</td>
-                    <td className="px-3 text-right text-muted-foreground">—</td>
-                    <td className="px-3 text-right">{formatPercent(sv.vatRate)}</td>
-                    <td className="px-3 text-right whitespace-nowrap">{formatMoney(sv.amount)}</td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
-        ) : services.length ? (
-          <table className="w-full table-fixed text-sm">
-            <colgroup>
-              <col className="w-12" />
-              <col />
-              <col className="w-20" />
-              <col className="w-32" />
-              <col className="w-36" />
-            </colgroup>
-            <thead className="text-muted-foreground">
-              <tr className="h-9">
-                <th className="px-3 text-left font-normal">№</th>
-                <th className="px-3 text-left font-normal">Service</th>
-                <th className="px-3 text-right font-normal">VAT</th>
-                <th className="px-3 text-right font-normal">VAT amount</th>
-                <th className="px-3 text-right font-normal">Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              {services.map((sv, i) => (
-                <tr key={sv.id} className="h-9 border-t border-border">
-                  <td className="px-3 text-muted-foreground">{i + 1}</td>
-                  <td className="truncate px-3" title={sv.name}>
-                    {sv.name}
-                  </td>
-                  <td className="px-3 text-right">{formatPercent(sv.vatRate)}</td>
-                  <td className="px-3 text-right whitespace-nowrap">{formatMoney(sv.vatAmount)}</td>
-                  <td className="px-3 text-right whitespace-nowrap">{formatMoney(sv.amount)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        {tab !== 'services' || services.length ? (
+          <PositionsTable columns={tab === 'services' ? SERVICE_COLUMNS : POSITION_COLUMNS} rows={rows} />
         ) : (
           <p className="px-3 py-2 text-sm text-muted-foreground">No services in this document</p>
         )}
       </div>
     </div>
+  )
+}
+
+/** A product or a service of an opened document, reduced to the columns of the live product's tables. */
+interface PositionRow {
+  id: string
+  kind: 'product' | 'service'
+  systemId: string
+  article: string
+  lotNumber?: string
+  auctionNumber?: string
+  title: string
+  quantity: number
+  price: number
+  discountPercent?: number
+  vatRate: number
+  vatAmount: number
+  amount: number
+}
+
+interface PositionColumn {
+  key: string
+  label: string
+  /** Tailwind width class; the column without one takes the rest. */
+  width?: string
+  align?: 'right'
+  render: (r: PositionRow) => ReactNode
+}
+
+/** A cell that a service doesn't have (lot, auction, discount): a dash in "All". */
+const NONE = <span className="text-muted-foreground">—</span>
+
+const COL = {
+  systemId: {
+    key: 'systemId',
+    label: 'System ID',
+    width: 'w-28',
+    // Opens the product or service card in the live product; not in the prototype.
+    render: (r) => (
+      <span title={NOT_IN_PROTOTYPE} className="cursor-pointer text-primary underline-offset-2 hover:underline">
+        {r.systemId}
+      </span>
+    ),
+  },
+  article: { key: 'article', label: 'Article', width: 'w-24', render: (r) => r.article },
+  lot: { key: 'lot', label: 'Lot №', width: 'w-20', render: (r) => (r.kind === 'service' ? NONE : r.lotNumber) },
+  auction: { key: 'auction', label: 'Auction №', width: 'w-24', render: (r) => (r.kind === 'service' ? NONE : r.auctionNumber) },
+  qty: { key: 'qty', label: 'Qty', width: 'w-16', align: 'right', render: (r) => formatQuantity(r.quantity) },
+  price: { key: 'price', label: 'Price', width: 'w-28', align: 'right', render: (r) => formatMoney(r.price) },
+  discount: {
+    key: 'discount',
+    label: 'Discount',
+    width: 'w-20',
+    align: 'right',
+    render: (r) => (r.kind === 'service' ? NONE : r.discountPercent ? formatPercent(r.discountPercent) : ''),
+  },
+  vat: { key: 'vat', label: 'VAT %', width: 'w-16', align: 'right', render: (r) => formatPercent(r.vatRate) },
+  vatAmount: { key: 'vatAmount', label: 'VAT amount', width: 'w-28', align: 'right', render: (r) => formatMoney(r.vatAmount) },
+  amount: { key: 'amount', label: 'Amount', width: 'w-28', align: 'right', render: (r) => formatMoney(r.amount) },
+} satisfies Record<string, PositionColumn>
+
+const titleColumn = (label: string): PositionColumn => ({ key: 'title', label, render: (r) => r.title })
+
+/** Columns of the products table of the live product; "All" uses them too, a service's name goes into Title. */
+const POSITION_COLUMNS: PositionColumn[] = [
+  COL.systemId,
+  COL.article,
+  COL.lot,
+  COL.auction,
+  titleColumn('Title'),
+  COL.qty,
+  COL.price,
+  COL.discount,
+  COL.vat,
+  COL.vatAmount,
+  COL.amount,
+]
+
+/** Columns of the services table of the live product. */
+const SERVICE_COLUMNS: PositionColumn[] = [COL.systemId, COL.article, titleColumn('Service'), COL.qty, COL.price, COL.vat, COL.vatAmount, COL.amount]
+
+function PositionsTable({ columns, rows }: { columns: PositionColumn[]; rows: PositionRow[] }) {
+  return (
+    <table className="w-full table-fixed text-sm">
+      <colgroup>
+        <col className="w-12" />
+        {columns.map((c) => (
+          <col key={c.key} className={c.width} />
+        ))}
+      </colgroup>
+      <thead className="text-muted-foreground">
+        <tr className="h-9">
+          <th className="px-3 text-left font-normal">№</th>
+          {columns.map((c) => (
+            <th key={c.key} className={cn('truncate px-3 font-normal', c.align === 'right' ? 'text-right' : 'text-left')}>
+              {c.label}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r, i) => (
+          <tr key={r.id} className="h-9 border-t border-border">
+            <td className="px-3 text-muted-foreground">{i + 1}</td>
+            {columns.map((c) => (
+              <td
+                key={c.key}
+                title={c.key === 'title' ? r.title : undefined}
+                className={cn('truncate px-3', c.align === 'right' && 'text-right whitespace-nowrap')}
+              >
+                {c.render(r)}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   )
 }
 
