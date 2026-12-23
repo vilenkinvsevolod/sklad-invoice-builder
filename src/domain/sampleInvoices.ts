@@ -111,8 +111,8 @@ function line(
 
 /** The document's "Services" table, amounts and VAT as the backend returns them (prices include VAT). */
 const services: InvoiceService[] = [
-  { id: 'svc-1', name: 'Delivery', amount: 25, vatRate: 21, vatAmount: 4.34 },
-  { id: 'svc-2', name: 'Shipment insurance', amount: 10, vatRate: 21, vatAmount: 1.74 },
+  { id: 'svc-1', systemId: 'SRV-00004', article: '', name: 'Delivery', quantity: 1, price: 25, amount: 25, vatRate: 21, vatAmount: 4.34 },
+  { id: 'svc-2', systemId: 'SRV-00007', article: '', name: 'Shipment insurance', quantity: 1, price: 10, amount: 10, vatRate: 21, vatAmount: 1.74 },
 ]
 
 /** Synonyms from References → VAT: 0% has none, so it is printed as a percentage. */
