@@ -157,6 +157,44 @@
   }
 }
 
+/* Side panel on the native <dialog> (Columns settings): slides in from the right. */
+.sheet-right {
+  transform: translateX(100%);
+  transition:
+    transform 200ms var(--ease-snappy),
+    overlay 200ms allow-discrete,
+    display 200ms allow-discrete;
+}
+.sheet-right[open] {
+  transform: none;
+  transition-duration: 250ms;
+}
+@starting-style {
+  .sheet-right[open] {
+    transform: translateX(100%);
+  }
+}
+.sheet-right::backdrop {
+  background: rgb(0 0 0 / 0);
+  transition:
+    background 200ms var(--ease-snappy),
+    overlay 200ms allow-discrete,
+    display 200ms allow-discrete;
+}
+.sheet-right[open]::backdrop {
+  background: rgb(0 0 0 / 0.2);
+}
+@starting-style {
+  .sheet-right[open]::backdrop {
+    background: rgb(0 0 0 / 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet-right {
+    transition: none;
+  }
+}
+
 /* Popovers and modals driven by usePresence(): data-state="open" | "closed". */
 .pop {
   transition:
