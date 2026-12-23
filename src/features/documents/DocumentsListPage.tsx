@@ -17,7 +17,7 @@ import {
   SquarePen,
   Trash2,
 } from 'lucide-react'
-import { Fragment, useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { calcLine, calcTotals } from '@/domain/calc'
 import { formatDate, formatMoney, formatPercent, formatQuantity, formatShortDate } from '@/domain/format'
 import type { DocumentStatus, PaymentStatus, SalesDocument } from '@/domain/sampleDocuments'
@@ -492,54 +492,139 @@ function RowMenu({ doc, onPrint }: { doc: SalesDocument; onPrint: (doc: SalesDoc
 }
 
 /** Products of the document, shown under its row (the row's chevron). */
+type LinesTab = 'products' | 'services'
+
 function DocumentLines({ doc }: { doc: SalesDocument }) {
-  const { lines, pricesIncludeVat } = doc.invoice
+  const { lines, services, pricesIncludeVat } = doc.invoice
+  // Products and services switch with tabs, as in the document editor.
+  const [tab, setTab] = useState<LinesTab>('products')
   // Products sit in a grey "tray" under the document row: where the tray ends, the document ends,
   // so several opened documents in a row still read as separate. On weak light-theme monitors the
   // grey may merge with white, so the tray also carries shape cues that don't depend on colour:
   // the table is indented under the document number and a line runs down from the row's chevron.
   return (
-    <div className="relative rounded-b-[11px] border-t border-border bg-muted py-2 pr-2 pl-[76px]">
+    <div className="relative flex flex-col gap-2 rounded-b-[11px] border-t border-border bg-muted py-2 pr-2 pl-[76px]">
       <span aria-hidden className="absolute top-0 bottom-2 left-[53px] w-0.5 rounded-full bg-border-strong" />
+      <div>
+        <TrayTabs
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: 'products', label: 'Products', count: lines.length },
+            { value: 'services', label: 'Services', count: services.length },
+          ]}
+        />
+      </div>
       <div className="max-w-[1040px] overflow-hidden rounded-[8px] border border-border bg-card">
-        <table className="w-full table-fixed text-sm">
-          <colgroup>
-            <col className="w-12" />
-            <col className="w-32" />
-            <col />
-            <col className="w-20" />
-            <col className="w-32" />
-            <col className="w-20" />
-            <col className="w-36" />
-          </colgroup>
-          <thead className="text-muted-foreground">
-            <tr className="h-9">
-              <th className="w-12 px-3 text-left font-normal">№</th>
-              <th className="px-3 text-left font-normal">Article</th>
-              <th className="px-3 text-left font-normal">Title</th>
-              <th className="px-3 text-right font-normal">Qty</th>
-              <th className="px-3 text-right font-normal">Price</th>
-              <th className="px-3 text-right font-normal">VAT</th>
-              <th className="px-3 text-right font-normal">Amount</th>
-            </tr>
-          </thead>
-          <tbody>
-            {lines.map((l, i) => (
-              <Fragment key={l.id}>
-                <tr className="h-9 border-t border-border">
+        {tab === 'products' ? (
+          <table className="w-full table-fixed text-sm">
+            <colgroup>
+              <col className="w-12" />
+              <col className="w-32" />
+              <col />
+              <col className="w-20" />
+              <col className="w-32" />
+              <col className="w-20" />
+              <col className="w-36" />
+            </colgroup>
+            <thead className="text-muted-foreground">
+              <tr className="h-9">
+                <th className="px-3 text-left font-normal">№</th>
+                <th className="px-3 text-left font-normal">Article</th>
+                <th className="px-3 text-left font-normal">Title</th>
+                <th className="px-3 text-right font-normal">Qty</th>
+                <th className="px-3 text-right font-normal">Price</th>
+                <th className="px-3 text-right font-normal">VAT</th>
+                <th className="px-3 text-right font-normal">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              {lines.map((l, i) => (
+                <tr key={l.id} className="h-9 border-t border-border">
                   <td className="px-3 text-muted-foreground">{i + 1}</td>
                   <td className="px-3">{l.article}</td>
-                  <td className="truncate px-3" title={l.title}>{l.title}</td>
+                  <td className="truncate px-3" title={l.title}>
+                    {l.title}
+                  </td>
                   <td className="px-3 text-right">{formatQuantity(l.quantity)}</td>
                   <td className="px-3 text-right whitespace-nowrap">{formatMoney(l.price)}</td>
                   <td className="px-3 text-right">{formatPercent(l.vatRate)}</td>
                   <td className="px-3 text-right whitespace-nowrap">{formatMoney(calcLine(l, pricesIncludeVat).amount)}</td>
                 </tr>
-              </Fragment>
-            ))}
-          </tbody>
-        </table>
+              ))}
+            </tbody>
+          </table>
+        ) : services.length ? (
+          <table className="w-full table-fixed text-sm">
+            <colgroup>
+              <col className="w-12" />
+              <col />
+              <col className="w-20" />
+              <col className="w-32" />
+              <col className="w-36" />
+            </colgroup>
+            <thead className="text-muted-foreground">
+              <tr className="h-9">
+                <th className="px-3 text-left font-normal">№</th>
+                <th className="px-3 text-left font-normal">Service</th>
+                <th className="px-3 text-right font-normal">VAT</th>
+                <th className="px-3 text-right font-normal">VAT amount</th>
+                <th className="px-3 text-right font-normal">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              {services.map((sv, i) => (
+                <tr key={sv.id} className="h-9 border-t border-border">
+                  <td className="px-3 text-muted-foreground">{i + 1}</td>
+                  <td className="truncate px-3" title={sv.name}>
+                    {sv.name}
+                  </td>
+                  <td className="px-3 text-right">{formatPercent(sv.vatRate)}</td>
+                  <td className="px-3 text-right whitespace-nowrap">{formatMoney(sv.vatAmount)}</td>
+                  <td className="px-3 text-right whitespace-nowrap">{formatMoney(sv.amount)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p className="px-3 py-2 text-sm text-muted-foreground">No services in this document</p>
+        )}
       </div>
+    </div>
+  )
+}
+
+/** Tabs with counters, like the "Products 3 · Services 1" tabs of the document editor. */
+function TrayTabs({
+  value,
+  onChange,
+  options,
+}: {
+  value: LinesTab
+  onChange: (v: LinesTab) => void
+  options: { value: LinesTab; label: string; count: number }[]
+}) {
+  return (
+    <div role="tablist" aria-label="Document lines" className="inline-flex h-9 items-center gap-1 rounded-[var(--radius-control)] border border-border bg-muted p-1">
+      {options.map((o) => {
+        const active = o.value === value
+        return (
+          <button
+            key={o.value}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onChange(o.value)}
+            className={cn(
+              'flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-sm transition-colors duration-150',
+              active ? 'bg-background font-medium text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            {o.label}
+            <span className="text-muted-foreground">{o.count}</span>
+          </button>
+        )
+      })}
     </div>
   )
 }
