@@ -1,5 +1,6 @@
 import * as CheckboxPrimitive from '@radix-ui/react-checkbox'
 import {
+  ArrowDown,
   ArrowUp,
   CalendarDays,
   Check,
@@ -14,16 +15,19 @@ import {
   Plus,
   Printer,
   Search,
+  Settings,
   SquarePen,
   Trash2,
 } from 'lucide-react'
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import { calcLine, calcTotals } from '@/domain/calc'
 import { formatDate, formatMoney, formatPercent, formatQuantity, formatShortDate } from '@/domain/format'
 import type { DocumentStatus, PaymentStatus, SalesDocument } from '@/domain/sampleDocuments'
 import { cn } from '@/lib/cn'
 import { useDismiss } from '@/lib/useDismiss'
 import { usePresence } from '@/lib/usePresence'
+import { ColumnsPanel } from './ColumnsPanel'
+import { isColumnPrefs, isWidths, useStoredState, type ColumnPrefs, type SortDir, type SortState } from './columnPrefs'
 
 /**
  * Sales invoices list, laid out as in the live product (Sales → Sales invoice):
@@ -55,25 +59,34 @@ interface Column {
   key: string
   label: string
   width: number
-  sortable?: boolean
   align?: 'right'
+  /** Can't be hidden in the Columns panel. */
+  locked?: boolean
+  /** Value to sort by; a column without one can't be sorted. */
+  sortValue?: (d: SalesDocument) => string | number
   render: (d: SalesDocument) => ReactNode
 }
 
 const COLUMNS: Column[] = [
-  { key: 'number', label: '№', width: 104, sortable: true, render: (d) => (
-      // Looks and behaves like a link to the document; opening a document is not in the prototype.
+  {
+    key: 'number',
+    label: '№',
+    width: 104,
+    locked: true,
+    sortValue: (d) => d.invoice.number,
+    // Looks and behaves like a link to the document; opening a document is not in the prototype.
+    render: (d) => (
       <span title={NOT_IN_PROTOTYPE} className="cursor-pointer truncate text-primary underline-offset-2 hover:underline">
         {d.invoice.number}
       </span>
     ),
   },
-  { key: 'date', label: 'Date', width: 96, sortable: true, render: (d) => formatDate(d.invoice.date) },
+  { key: 'date', label: 'Date', width: 96, sortValue: (d) => d.invoice.date, render: (d) => formatDate(d.invoice.date) },
   {
     key: 'status',
     label: 'Status',
     width: 116,
-    sortable: true,
+    sortValue: (d) => STATUSES.indexOf(d.status),
     render: (d) => (
       <span title={NOT_IN_PROTOTYPE} className={cn('inline-flex h-5 items-center gap-0.5 rounded-full pr-1.5 pl-2 text-xs', STATUS_STYLE[d.status])}>
         {d.status}
@@ -82,23 +95,23 @@ const COLUMNS: Column[] = [
     ),
   },
   { key: 'type', label: 'Type', width: 64, render: (d) => d.type },
-  { key: 'counterparty', label: 'Counterparty', width: 160, sortable: true, render: (d) => d.invoice.customer.name },
+  { key: 'counterparty', label: 'Counterparty', width: 160, sortValue: (d) => d.invoice.customer.name, render: (d) => d.invoice.customer.name },
   { key: 'warehouse', label: 'Warehouse', width: 120, render: (d) => d.invoice.warehouse.name },
   {
     key: 'units',
     label: 'Qty (pcs)',
-    width: 88,
-    sortable: true,
+    width: 112,
     align: 'right',
+    sortValue: (d) => totalPieces(d),
     // Total pieces in the document, so its size is clear without opening it.
-    render: (d) => formatQuantity(d.invoice.lines.reduce((sum, l) => sum + l.quantity, 0)),
+    render: (d) => formatQuantity(totalPieces(d)),
   },
   {
     key: 'amount',
     label: 'Amount',
     width: 112,
-    sortable: true,
     align: 'right',
+    sortValue: (d) => calcTotals(d.invoice).grandTotal,
     render: (d) => formatMoney(calcTotals(d.invoice).grandTotal),
   },
   { key: 'currency', label: 'Curr.', width: 48, render: (d) => d.invoice.currency },
@@ -118,7 +131,7 @@ const COLUMNS: Column[] = [
     key: 'modified',
     label: 'Modified',
     width: 168,
-    sortable: true,
+    sortValue: (d) => d.modified,
     render: (d) => {
       const [date = '', time = ''] = d.modified.split(' ')
       return `${formatShortDate(date)} ${time}`
@@ -130,12 +143,39 @@ const COLUMNS: Column[] = [
 const STATUSES: DocumentStatus[] = ['Draft', 'Reserved', 'Shipped', 'Done']
 const PAYMENTS: PaymentStatus[] = ['Not paid', 'Partially paid', 'Paid']
 
+function totalPieces(d: SalesDocument) {
+  return d.invoice.lines.reduce((sum, l) => sum + l.quantity, 0)
+}
+
+const COLUMN_KEYS = COLUMNS.map((c) => c.key)
+/** As in the live product: newest documents first. */
+const DEFAULT_PREFS: ColumnPrefs = { order: COLUMN_KEYS, hidden: [], pinned: [], sort: { key: 'date', dir: 'desc' } }
+/** Width of the checkbox and chevron cells at the start of each row; pinned columns stick right after them. */
+const LEAD_WIDTH = 72
+const MIN_WIDTH = 48
+/** A sortable column keeps room for its label and the 32px sort button. */
+const MIN_SORTABLE_WIDTH = 72
+
+function compareDocs(a: SalesDocument, b: SalesDocument, column: Column, dir: SortDir) {
+  const va = column.sortValue!(a)
+  const vb = column.sortValue!(b)
+  const r = typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb), undefined, { numeric: true })
+  return dir === 'asc' ? r : -r
+}
+
 export function DocumentsListPage({ documents, onPrint }: DocumentsListPageProps) {
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<DocumentStatus | ''>('')
   const [payment, setPayment] = useState<PaymentStatus | ''>('')
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
+  // The row last clicked: highlighted so the eye doesn't lose it, as in the live product.
+  const [active, setActive] = useState<string | null>(null)
+  const [prefs, setPrefs] = useStoredState('sklad.documents.columns', DEFAULT_PREFS, isColumnPrefs(COLUMN_KEYS))
+  const [widths, setWidths] = useStoredState<Record<string, number>>('sklad.documents.widths', {}, isWidths)
+  // Sorting can be reversed from the header but not switched off; it starts from the default saved in the panel.
+  const [sort, setSort] = useState<SortState>(prefs.sort)
+  const [panelOpen, setPanelOpen] = useState(false)
   // The visible width of the list, without its scrollbar, for the cards of opened documents (see DocumentLines).
   // CSS can't give it: container units count the scrollbar in, and the list scrolls in both directions.
   const listRef = useRef<HTMLDivElement>(null)
@@ -151,13 +191,44 @@ export function DocumentsListPage({ documents, onPrint }: DocumentsListPageProps
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return documents.filter(
+    const column = COLUMNS.find((c) => c.key === sort.key && c.sortValue)
+    const filtered = documents.filter(
       (d) =>
         (!status || d.status === status) &&
         (!payment || d.payment === payment) &&
         (!q || [d.invoice.number, d.invoice.customer.name, d.comment, d.responsible].some((v) => v.toLowerCase().includes(q))),
     )
-  }, [documents, query, status, payment])
+    return column ? [...filtered].sort((a, b) => compareDocs(a, b, column, sort.dir)) : filtered
+  }, [documents, query, status, payment, sort])
+
+  // Shown columns: pinned ones first (in the saved order), each pinned one sticks after the columns pinned before it.
+  const columns = useMemo(() => {
+    const byKey = new Map(COLUMNS.map((c) => [c.key, c]))
+    const visible = prefs.order.map((k) => byKey.get(k)!).filter((c) => !prefs.hidden.includes(c.key))
+    const pinned = visible.filter((c) => prefs.pinned.includes(c.key))
+    let left = LEAD_WIDTH
+    const placed = [...pinned, ...visible.filter((c) => !prefs.pinned.includes(c.key))].map((c) => {
+      const width = widths[c.key] ?? c.width
+      const isPinned = prefs.pinned.includes(c.key)
+      const stickLeft = isPinned ? left : undefined
+      if (isPinned) left += width
+      return { column: c, width, stickLeft, lastPinned: false }
+    })
+    const last = placed[pinned.length - 1]
+    if (last) last.lastPinned = true
+    return placed
+  }, [prefs, widths])
+
+  const resize = useCallback(
+    (key: string, width: number | null) =>
+      setWidths((w) => {
+        const next = { ...w }
+        if (width === null) delete next[key]
+        else next[key] = width
+        return next
+      }),
+    [setWidths],
+  )
 
   const toggle = (set: Set<string>, id: string) => {
     const next = new Set(set)
@@ -236,15 +307,15 @@ export function DocumentsListPage({ documents, onPrint }: DocumentsListPageProps
         <div role="table" aria-label="Sales invoices" className="flex min-w-max flex-col gap-1">
           {/* The page-coloured strip under the header fills the gap above a stuck document row, so rows don't show through. */}
           <div className="sticky top-0 z-20 -mb-1 bg-page pb-1">
-            <div role="row" className="flex h-9 items-center overflow-hidden rounded-[12px] border border-border bg-muted text-muted-foreground">
-              <Cell width={36} className="justify-center">
+            <div role="row" className="flex h-9 items-center overflow-clip rounded-[12px] border border-border bg-muted text-muted-foreground">
+              <Cell width={36} className="sticky left-0 z-[2] justify-center bg-inherit">
                 <RowCheck
                   label="Select all documents"
                   checked={allChecked ? true : selectedShown.length > 0 ? 'indeterminate' : false}
                   onChange={() => setSelected(allChecked ? new Set() : new Set(shown.map((d) => d.id)))}
                 />
               </Cell>
-              <Cell width={36} className="justify-center">
+              <Cell width={36} className="sticky left-9 z-[2] justify-center bg-inherit">
                 <button
                   type="button"
                   aria-expanded={allOpen}
@@ -257,14 +328,31 @@ export function DocumentsListPage({ documents, onPrint }: DocumentsListPageProps
                   <ChevronDown className={cn('size-4 transition-transform duration-200 ease-snappy', allOpen && 'rotate-180')} />
                 </button>
               </Cell>
-              {COLUMNS.map((c) => (
-                <Cell key={c.key} width={c.width} role="columnheader" className={cn('border-r border-border pr-0', c.align === 'right' && 'justify-end')}>
-                  <span className={cn('min-w-0 truncate', c.align === 'right' && 'order-2 pr-2')}>{c.label}</span>
-                  {c.sortable && <ArrowUp className={cn('size-3.5 shrink-0 opacity-70', c.align === 'right' ? 'order-1 mr-auto ml-1' : 'mr-2 ml-auto')} />}
-                </Cell>
+              {columns.map(({ column: c, width, stickLeft, lastPinned }) => (
+                <HeaderCell
+                  key={c.key}
+                  column={c}
+                  width={width}
+                  stickLeft={stickLeft}
+                  lastPinned={lastPinned}
+                  sort={sort.key === c.key ? sort.dir : undefined}
+                  // Sorting is never switched off: a click on the sorted column reverses it, on another one sorts by it ascending.
+                  onSort={() => setSort((s) => (s.key === c.key ? { key: c.key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key: c.key, dir: 'asc' }))}
+                  onResize={(w) => resize(c.key, w)}
+                />
               ))}
               <div className="flex-1" />
-              <Cell width={36} />
+              <Cell width={36} className="sticky right-0 z-[2] justify-center bg-inherit">
+                <button
+                  type="button"
+                  aria-label="Columns settings"
+                  title="Columns settings"
+                  onClick={() => setPanelOpen(true)}
+                  className="flex size-7 items-center justify-center rounded-md hover:bg-background"
+                >
+                  <Settings className="size-4" />
+                </button>
+              </Cell>
             </div>
           </div>
 
@@ -278,19 +366,30 @@ export function DocumentsListPage({ documents, onPrint }: DocumentsListPageProps
                 <div className={cn(open && 'sticky top-10 z-10 -mx-px -mt-px bg-page')}>
                   <div
                     role="row"
+                    aria-selected={selected.has(d.id)}
+                    aria-current={active === d.id || undefined}
+                    onClick={() => setActive(d.id)}
                     className={cn(
-                      'group flex h-9 items-center transition-colors duration-150',
-                      // A row ticked with its checkbox is painted accent as a whole.
-                      selected.has(d.id) ? 'bg-accent hover:bg-accent-strong' : 'bg-card hover:bg-page',
+                      'group relative flex h-9 items-center transition-colors duration-150',
+                      // A row ticked with its checkbox is painted accent as a whole; the last clicked (active) row gets a
+                      // lighter tint and a bar on the left, as in the live product.
+                      selected.has(d.id)
+                        ? 'bg-accent hover:bg-accent-strong'
+                        : active === d.id
+                          ? 'bg-[color-mix(in_srgb,var(--color-accent)_60%,var(--color-card))]'
+                          : 'bg-card hover:bg-page',
                       open
                         ? 'rounded-t-[12px] border border-b-0 border-border shadow-[0_1px_0_var(--color-border)]'
                         : 'rounded-[11px]',
                     )}
                   >
-                    <Cell width={36} className="justify-center">
+                    {/* Sticky cells take the row's colour (hover, selection, activity) so pinned columns never look cut out. */}
+                    <Cell width={36} className={cn('sticky left-0 z-[2] justify-center bg-inherit', open ? 'rounded-tl-[11px]' : 'rounded-l-[11px]')}>
+                      {/* The active row's bar lives in the sticky cell, so it stays in view when the list scrolls sideways. */}
+                      {active === d.id && <span aria-hidden className="absolute inset-y-1 left-0 w-0.5 rounded-full bg-primary" />}
                       <RowCheck label={`Select ${d.invoice.number}`} checked={selected.has(d.id)} onChange={() => setSelected((s) => toggle(s, d.id))} />
                     </Cell>
-                    <Cell width={36} className="justify-center">
+                    <Cell width={36} className="sticky left-9 z-[2] justify-center bg-inherit">
                       <button
                         type="button"
                         aria-expanded={open}
@@ -301,18 +400,28 @@ export function DocumentsListPage({ documents, onPrint }: DocumentsListPageProps
                         <ChevronDown className={cn('size-4 transition-transform duration-200 ease-snappy', open && 'rotate-180')} />
                       </button>
                     </Cell>
-                    {COLUMNS.map((c) => (
-                      <Cell key={c.key} width={c.width} role="cell" className={cn(c.align === 'right' && 'justify-end pr-3')}>
+                    {columns.map(({ column: c, width, stickLeft, lastPinned }) => (
+                      <Cell
+                        key={c.key}
+                        width={width}
+                        role="cell"
+                        style={stickLeft !== undefined ? { left: stickLeft } : undefined}
+                        className={cn(
+                          c.align === 'right' && 'justify-end pr-3',
+                          stickLeft !== undefined && 'sticky z-[2] bg-inherit',
+                          lastPinned && 'border-r border-border',
+                        )}
+                      >
                         {c.render(d)}
                       </Cell>
                     ))}
                     <div className="flex-1" />
                     <RowActions doc={d} onPrint={onPrint} className="hidden pr-2 @min-[1640px]:flex" />
                     {/* Stays in view when the list scrolls sideways on narrow screens. */}
-                    <Cell width={36} className={cn(
-                        'sticky right-0 justify-center rounded-r-[11px] transition-colors duration-150 @min-[1640px]:hidden',
-                        selected.has(d.id) ? 'bg-accent group-hover:bg-accent-strong' : 'bg-card group-hover:bg-page',
-                      )}>
+                    <Cell
+                      width={36}
+                      className={cn('sticky right-0 z-[2] justify-center bg-inherit @min-[1640px]:hidden', open ? 'rounded-tr-[11px]' : 'rounded-r-[11px]')}
+                    >
                       <RowMenu doc={d} onPrint={onPrint} />
                     </Cell>
                   </div>
@@ -329,6 +438,19 @@ export function DocumentsListPage({ documents, onPrint }: DocumentsListPageProps
           )}
         </div>
       </div>
+
+      <ColumnsPanel
+        open={panelOpen}
+        columns={COLUMNS.map((c) => ({ key: c.key, label: c.label, sortable: !!c.sortValue, locked: c.locked }))}
+        prefs={prefs}
+        onSave={(next) => {
+          setPrefs(next)
+          // A new default sorting applies right away.
+          setSort(next.sort)
+          setPanelOpen(false)
+        }}
+        onClose={() => setPanelOpen(false)}
+      />
     </div>
   )
 }
@@ -338,15 +460,94 @@ function Cell({
   className,
   children,
   role,
+  style,
 }: {
   width: number
   className?: string
   children?: ReactNode
   role?: 'cell' | 'columnheader'
+  style?: CSSProperties
 }) {
   return (
-    <span role={role} style={{ width }} className={cn('flex h-full min-w-0 shrink-0 items-center overflow-hidden px-1 text-sm whitespace-nowrap', className)}>
+    <span role={role} style={{ ...style, width }} className={cn('flex h-full min-w-0 shrink-0 items-center overflow-hidden px-1 text-sm whitespace-nowrap', className)}>
       {children}
+    </span>
+  )
+}
+
+/**
+ * Column header as in the live product: the label, a separate sort button and a resize handle on the right edge
+ * (drag to resize, double-click to go back to the default width).
+ */
+function HeaderCell({
+  column,
+  width,
+  stickLeft,
+  lastPinned,
+  sort,
+  onSort,
+  onResize,
+}: {
+  column: Column
+  width: number
+  stickLeft?: number
+  lastPinned?: boolean
+  /** Direction when the list is sorted by this column. */
+  sort?: SortDir
+  onSort: () => void
+  /** New width, or null for the default one. */
+  onResize: (width: number | null) => void
+}) {
+  const drag = useRef<{ x: number; width: number } | null>(null)
+  const minWidth = column.sortValue ? MIN_SORTABLE_WIDTH : MIN_WIDTH
+  const onPointerMove = (e: PointerEvent) => {
+    if (drag.current) onResize(Math.max(minWidth, Math.round(drag.current.width + e.clientX - drag.current.x)))
+  }
+  const SortIcon = sort === 'desc' ? ArrowDown : ArrowUp
+  return (
+    <span
+      role="columnheader"
+      aria-sort={sort === 'asc' ? 'ascending' : sort === 'desc' ? 'descending' : undefined}
+      style={{ width, left: stickLeft }}
+      className={cn(
+        'relative flex h-full shrink-0 items-center border-r border-border text-sm whitespace-nowrap',
+        stickLeft !== undefined && 'sticky z-[2] bg-inherit',
+        lastPinned && 'shadow-[1px_0_0_var(--color-border)]',
+      )}
+    >
+      <span title={column.label} className={cn('min-w-0 flex-1 truncate px-1', column.align === 'right' && 'pr-3 text-right')}>
+        {column.label}
+      </span>
+      {column.sortValue && (
+        <button
+          type="button"
+          aria-label={sort ? `Sorted ${sort === 'asc' ? 'ascending' : 'descending'} by ${column.label}, reverse` : `Sort by ${column.label}`}
+          title={sort ? 'Reverse sorting' : 'Sort by this column'}
+          onClick={onSort}
+          className={cn(
+            'grid h-full w-8 shrink-0 place-items-center border-l border-border outline-none hover:bg-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+            sort ? 'text-primary' : 'text-muted-foreground',
+          )}
+        >
+          <SortIcon className="size-4" />
+        </button>
+      )}
+      <span
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={`Resize ${column.label}. Double-click to reset`}
+        title="Drag to resize, double-click to reset"
+        onPointerDown={(e) => {
+          e.preventDefault()
+          e.currentTarget.setPointerCapture(e.pointerId)
+          drag.current = { x: e.clientX, width }
+        }}
+        onPointerMove={onPointerMove}
+        onPointerUp={() => (drag.current = null)}
+        onPointerCancel={() => (drag.current = null)}
+        onDoubleClick={() => onResize(null)}
+        className="absolute inset-y-0 -right-px z-10 w-1.5 cursor-col-resize touch-none after:absolute after:inset-y-1 after:right-0 after:w-0.5 after:rounded-full after:bg-primary after:opacity-0 hover:after:opacity-100"
+      />
     </span>
   )
 }
