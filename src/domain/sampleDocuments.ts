@@ -39,14 +39,16 @@ interface DocInput {
   time: string
   responsible: string
   comment?: string
+  /** Services of the document; by default those of the sample invoice. */
+  services?: Invoice['services']
 }
 
-const doc = ({ number, date, customer, lines, status, payment, time, responsible, comment = '' }: DocInput): SalesDocument => {
+const doc = ({ number, date, customer, lines, status, payment, time, responsible, comment = '', services = short.services }: DocInput): SalesDocument => {
   const due = new Date(`${date}T00:00:00Z`)
   due.setUTCDate(due.getUTCDate() + 10)
   return {
     id: number,
-    invoice: { ...short, number, date, dueDate: due.toISOString().slice(0, 10), customer, lines },
+    invoice: { ...short, number, date, dueDate: due.toISOString().slice(0, 10), customer, lines, services },
     type: 'Sale',
     status,
     payment,
@@ -95,6 +97,8 @@ export const SAMPLE_DOCUMENTS: SalesDocument[] = [
     date: '2025-11-28',
     customer: party('Heritage Coins S.L.', 'Calle de Serrano, 45, 28001 Madrid, Spain', 'ESB87654321'),
     lines: long.lines.slice(5, 9),
+    // No services: the Services tab of the opened document is disabled.
+    services: [],
     status: 'Draft',
     payment: 'Not paid',
     time: '18:49:32',
