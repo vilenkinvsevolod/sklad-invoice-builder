@@ -16,6 +16,8 @@
   --color-muted: #f5f5f5;
   --color-muted-foreground: #737373;
   --color-border: #e5e5e5;
+  /* Lines that must stay visible on weak monitors (tree connector in the documents list). */
+  --color-border-strong: #a3a3a3;
   --color-input: #e5e5e5;
   --color-ring: #737373;
 
@@ -60,6 +62,7 @@
   --color-muted: #21262d;
   --color-muted-foreground: #8b949e;
   --color-border: #30363d;
+  --color-border-strong: #6e7681;
   --color-input: #30363d;
   --color-ring: #38bdf8;
   --color-primary: #38bdf8;
