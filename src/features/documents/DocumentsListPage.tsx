@@ -17,7 +17,7 @@ import {
   SquarePen,
   Trash2,
 } from 'lucide-react'
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { calcLine, calcTotals } from '@/domain/calc'
 import { formatDate, formatMoney, formatPercent, formatQuantity, formatShortDate } from '@/domain/format'
 import type { DocumentStatus, PaymentStatus, SalesDocument } from '@/domain/sampleDocuments'
@@ -136,6 +136,18 @@ export function DocumentsListPage({ documents, onPrint }: DocumentsListPageProps
   const [payment, setPayment] = useState<PaymentStatus | ''>('')
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
+  // The visible width of the list, without its scrollbar, for the cards of opened documents (see DocumentLines).
+  // CSS can't give it: container units count the scrollbar in, and the list scrolls in both directions.
+  const listRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = listRef.current
+    if (!el) return
+    const update = () => el.style.setProperty('--list-width', `${el.clientWidth}px`)
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -220,7 +232,7 @@ export function DocumentsListPage({ documents, onPrint }: DocumentsListPageProps
 
       {/* Row actions sit in the row when the list is wide enough, otherwise they fold into ⋮.
           The list scrolls on its own, so the column header and the row of an opened document can stick to its top. */}
-      <div className="@container min-h-0 flex-1 overflow-auto pb-1">
+      <div ref={listRef} className="@container min-h-0 flex-1 overflow-auto pb-1">
         <div role="table" aria-label="Sales invoices" className="flex min-w-max flex-col gap-1">
           {/* The page-coloured strip under the header fills the gap above a stuck document row, so rows don't show through. */}
           <div className="sticky top-0 z-20 -mb-1 bg-page pb-1">
@@ -541,8 +553,9 @@ function DocumentLines({ doc }: { doc: SalesDocument }) {
     <div className="relative rounded-b-[11px] border-t border-border bg-muted py-2 pr-2 pl-[76px]">
       <span aria-hidden className="absolute top-0 bottom-2 left-[53px] w-0.5 rounded-full bg-border-strong" />
       {/* The list may be wider than the screen and scroll sideways; the card takes the visible width of the list
-          (100cqw minus the tray's paddings) and stays put while the document columns scroll, so its table is always whole. */}
-      <div className="sticky left-[76px] w-[calc(100cqw-84px)] overflow-hidden rounded-[8px] border border-border bg-card">
+          (minus the group's borders and the tray's paddings) and stays put while the document columns scroll,
+          so its table is always whole and never widens the list. */}
+      <div className="sticky left-[76px] w-[calc(var(--list-width,100cqw)-86px)] overflow-hidden rounded-[8px] border border-border bg-card">
         {/* Tabs sit on the white card, not on the grey tray, so they don't blend into it. */}
         <div className="border-b border-border p-2">
           <TrayTabs
