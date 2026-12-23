@@ -520,12 +520,12 @@ function RowMenu({ doc, onPrint }: { doc: SalesDocument; onPrint: (doc: SalesDoc
 }
 
 /** Products of the document, shown under its row (the row's chevron). */
-type LinesTab = 'products' | 'services'
+type LinesTab = 'all' | 'products' | 'services'
 
 function DocumentLines({ doc }: { doc: SalesDocument }) {
   const { lines, services, pricesIncludeVat } = doc.invoice
-  // Products and services switch with tabs, as in the document editor.
-  const [tab, setTab] = useState<LinesTab>('products')
+  // Products and services switch with tabs, as in the document editor. "All" opens first: every position at once.
+  const [tab, setTab] = useState<LinesTab>('all')
   // Products sit in a grey "tray" under the document row: where the tray ends, the document ends,
   // so several opened documents in a row still read as separate. On weak light-theme monitors the
   // grey may merge with white, so the tray also carries shape cues that don't depend on colour:
@@ -540,12 +540,15 @@ function DocumentLines({ doc }: { doc: SalesDocument }) {
             value={tab}
             onChange={setTab}
             options={[
+              { value: 'all', label: 'All', count: lines.length + services.length },
               { value: 'products', label: 'Products', count: lines.length },
               { value: 'services', label: 'Services', count: services.length },
             ]}
           />
         </div>
-        {tab === 'products' ? (
+        {tab !== 'services' ? (
+          // "All" uses the products table: a service has no article, quantity or price, so those cells get a dash,
+          // and its name goes into the title column. Services come after the products, numbering runs on.
           <table className="w-full table-fixed text-sm">
             <colgroup>
               <col className="w-12" />
@@ -581,6 +584,20 @@ function DocumentLines({ doc }: { doc: SalesDocument }) {
                   <td className="px-3 text-right whitespace-nowrap">{formatMoney(calcLine(l, pricesIncludeVat).amount)}</td>
                 </tr>
               ))}
+              {tab === 'all' &&
+                services.map((sv, i) => (
+                  <tr key={sv.id} className="h-9 border-t border-border">
+                    <td className="px-3 text-muted-foreground">{lines.length + i + 1}</td>
+                    <td className="px-3 text-muted-foreground">—</td>
+                    <td className="truncate px-3" title={sv.name}>
+                      {sv.name}
+                    </td>
+                    <td className="px-3 text-right text-muted-foreground">—</td>
+                    <td className="px-3 text-right text-muted-foreground">—</td>
+                    <td className="px-3 text-right">{formatPercent(sv.vatRate)}</td>
+                    <td className="px-3 text-right whitespace-nowrap">{formatMoney(sv.amount)}</td>
+                  </tr>
+                ))}
             </tbody>
           </table>
         ) : services.length ? (
