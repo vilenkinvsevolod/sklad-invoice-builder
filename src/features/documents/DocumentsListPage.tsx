@@ -609,16 +609,21 @@ function TrayTabs({
     <div role="tablist" aria-label="Document lines" className="inline-flex h-9 items-center gap-1 rounded-[var(--radius-control)] bg-muted p-1">
       {options.map((o) => {
         const active = o.value === value
+        // An empty tab can't be opened: nothing to show there.
+        const empty = o.count === 0
         return (
           <button
             key={o.value}
             type="button"
             role="tab"
             aria-selected={active}
+            disabled={empty}
+            title={empty ? `No ${o.label.toLowerCase()} in this document` : undefined}
             onClick={() => onChange(o.value)}
             className={cn(
               'flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-sm transition-colors duration-150',
-              active ? 'bg-background font-medium text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+              active ? 'bg-background font-medium text-foreground shadow-sm' : 'text-muted-foreground',
+              empty ? 'cursor-not-allowed opacity-50' : !active && 'hover:text-foreground',
             )}
           >
             {o.label}
