@@ -61,7 +61,13 @@ interface Column {
 }
 
 const COLUMNS: Column[] = [
-  { key: 'number', label: '№', width: 104, sortable: true, render: (d) => d.invoice.number },
+  { key: 'number', label: '№', width: 104, sortable: true, render: (d) => (
+      // Looks and behaves like a link to the document; opening a document is not in the prototype.
+      <span title={NOT_IN_PROTOTYPE} className="cursor-pointer truncate text-primary underline-offset-2 hover:underline">
+        {d.invoice.number}
+      </span>
+    ),
+  },
   { key: 'date', label: 'Date', width: 96, sortable: true, render: (d) => formatDate(d.invoice.date) },
   {
     key: 'status',
@@ -261,7 +267,9 @@ export function DocumentsListPage({ documents, onPrint }: DocumentsListPageProps
                   <div
                     role="row"
                     className={cn(
-                      'group flex h-9 items-center bg-card transition-colors duration-150 hover:bg-page',
+                      'group flex h-9 items-center transition-colors duration-150',
+                      // A row ticked with its checkbox is painted accent as a whole.
+                      selected.has(d.id) ? 'bg-accent hover:bg-accent-strong' : 'bg-card hover:bg-page',
                       open
                         ? 'rounded-t-[12px] border border-b-0 border-border shadow-[0_1px_0_var(--color-border)]'
                         : 'rounded-[11px]',
@@ -289,7 +297,10 @@ export function DocumentsListPage({ documents, onPrint }: DocumentsListPageProps
                     <div className="flex-1" />
                     <RowActions doc={d} onPrint={onPrint} className="hidden pr-2 @min-[1640px]:flex" />
                     {/* Stays in view when the list scrolls sideways on narrow screens. */}
-                    <Cell width={36} className="sticky right-0 justify-center rounded-r-[11px] bg-card transition-colors duration-150 group-hover:bg-page @min-[1640px]:hidden">
+                    <Cell width={36} className={cn(
+                        'sticky right-0 justify-center rounded-r-[11px] transition-colors duration-150 @min-[1640px]:hidden',
+                        selected.has(d.id) ? 'bg-accent group-hover:bg-accent-strong' : 'bg-card group-hover:bg-page',
+                      )}>
                       <RowMenu doc={d} onPrint={onPrint} />
                     </Cell>
                   </div>
