@@ -79,6 +79,15 @@ const COLUMNS: Column[] = [
   { key: 'counterparty', label: 'Counterparty', width: 160, sortable: true, render: (d) => d.invoice.customer.name },
   { key: 'warehouse', label: 'Warehouse', width: 120, render: (d) => d.invoice.warehouse.name },
   {
+    key: 'units',
+    label: 'Qty (pcs)',
+    width: 88,
+    sortable: true,
+    align: 'right',
+    // Total pieces in the document, so its size is clear without opening it.
+    render: (d) => formatQuantity(d.invoice.lines.reduce((sum, l) => sum + l.quantity, 0)),
+  },
+  {
     key: 'amount',
     label: 'Amount',
     width: 112,
